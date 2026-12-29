@@ -607,6 +607,14 @@
     return a;
   }
 
+  function getPolePolarity(index) {
+    return state.polePolarities[index];
+  }
+
+  function update(dt) {
+    state.time += dt;
+
+    if (state.mode === 'title') {
       state.ringAngle += dt * 0.22;
       state.targetAngle = state.ringAngle;
       playerIon.angle += dt * 0.55;
