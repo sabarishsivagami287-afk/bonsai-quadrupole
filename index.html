@@ -236,13 +236,39 @@
       </div>
     </section>
 
+    <!-- Interactive 4-Switch Quadrupole Control Bar -->
+    <div id="switchPanel" class="switch-panel hidden" aria-label="Quadrupole Pole Switches">
+      <button class="pole-switch amber" data-pole="0" title="Toggle Pole 1 (Key 1)">
+        <span class="sw-key">1</span>
+        <span class="sw-label">N</span>
+        <span class="sw-pol">+</span>
+      </button>
+      <button class="pole-switch jade" data-pole="1" title="Toggle Pole 2 (Key 2)">
+        <span class="sw-key">2</span>
+        <span class="sw-label">E</span>
+        <span class="sw-pol">−</span>
+      </button>
+      <button class="pole-switch amber" data-pole="2" title="Toggle Pole 3 (Key 3)">
+        <span class="sw-key">3</span>
+        <span class="sw-label">S</span>
+        <span class="sw-pol">+</span>
+      </button>
+      <button class="pole-switch jade" data-pole="3" title="Toggle Pole 4 (Key 4)">
+        <span class="sw-key">4</span>
+        <span class="sw-label">W</span>
+        <span class="sw-pol">−</span>
+      </button>
+    </div>
+
     <!-- Bottom hint during play -->
     <div id="bottomHint" class="bottom-hint hidden">
-      <span>Move Mouse or A/D to Rotate</span>
+      <span>Keys 1–4 Toggle Switches</span>
       <span class="dot">•</span>
-      <span>Click / Space to Flip Polarity</span>
+      <span>A/D or Mouse to Rotate</span>
       <span class="dot">•</span>
-      <span>E / W to Pulse</span>
+      <span>Space Flip All</span>
+      <span class="dot">•</span>
+      <span>E Pulse</span>
     </div>
   </div>
 

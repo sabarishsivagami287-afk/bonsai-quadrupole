@@ -599,6 +599,74 @@ kbd {
   margin-top: 0;
 }
 
+.switch-panel {
+  position: fixed;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(251, 248, 241, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--washi-border);
+  box-shadow: 0 10px 26px rgba(24, 38, 30, 0.16);
+  z-index: 12;
+  transition: opacity 0.3s ease;
+}
+
+.pole-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: #fffdf8;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.pole-switch.amber {
+  background: linear-gradient(135deg, #f2a840, #d9822b);
+  box-shadow: 0 4px 12px rgba(217, 130, 43, 0.35);
+}
+
+.pole-switch.jade {
+  background: linear-gradient(135deg, #40b59c, #2f8f7c);
+  box-shadow: 0 4px 12px rgba(47, 143, 124, 0.35);
+}
+
+.pole-switch:hover {
+  transform: translateY(-2px);
+}
+
+.pole-switch:active {
+  transform: scale(0.95);
+}
+
+.sw-key {
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+
+.sw-label {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.sw-pol {
+  font-size: 15px;
+  line-height: 1;
+}
+
 .bottom-hint {
   position: fixed;
   bottom: 14px;

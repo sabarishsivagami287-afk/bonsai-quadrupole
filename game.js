@@ -22,6 +22,8 @@
   const gameOverMenuBtn = document.getElementById('gameOverMenuBtn');
   const muteBtn = document.getElementById('muteBtn');
   const menuIconBtn = document.getElementById('menuIconBtn');
+  const switchPanel = document.getElementById('switchPanel');
+  const switchButtons = document.querySelectorAll('.pole-switch');
 
   const levelsGrid = document.getElementById('levelsGrid');
   const menuBestScoreEl = document.getElementById('menuBestScore');
@@ -179,6 +181,7 @@
     growth: 0.25,
     ringAngle: -Math.PI / 4,
     targetAngle: -Math.PI / 4,
+    polePolarities: ['amber', 'jade', 'amber', 'jade'],
     polarityFlipped: false,
     flipFlash: 0,
     pulseWave: 0,
@@ -209,6 +212,7 @@
     state.mode = 'title';
     hideAllOverlays();
     hud.classList.add('hidden');
+    switchPanel.classList.add('hidden');
     bottomHint.classList.add('hidden');
     menuBestScoreEl.textContent = state.best.toLocaleString();
     titleOverlay.classList.remove('hidden');
@@ -312,6 +316,31 @@
     setTimeout(() => comboPill.classList.remove('bump'), 160);
   }
 
+  function syncSwitchUI() {
+    switchButtons.forEach((btn) => {
+      const idx = Number(btn.dataset.pole);
+      const pol = state.polePolarities[idx];
+      btn.classList.toggle('amber', pol === 'amber');
+      btn.classList.toggle('jade', pol === 'jade');
+      const polEl = btn.querySelector('.sw-pol');
+      if (polEl) polEl.textContent = pol === 'amber' ? '+' : '−';
+    });
+  }
+
+  function togglePole(index) {
+    if (state.mode !== 'playing') return;
+    if (index < 0 || index > 3) return;
+    state.polePolarities[index] = state.polePolarities[index] === 'amber' ? 'jade' : 'amber';
+    state.flipFlash = 0.85;
+    Sound.flip();
+    const angle = state.ringAngle + (index * Math.PI) / 2;
+    const px = cx + Math.cos(angle) * ringRadius;
+    const py = cy + Math.sin(angle) * ringRadius;
+    addRipple(px, py, 10, 48, state.polePolarities[index] === 'amber'
+      ? 'rgba(247, 197, 107, 0.7)' : 'rgba(123, 224, 199, 0.7)');
+    syncSwitchUI();
+  }
+
   function resetGame() {
     const lvl = LEVELS[settings.levelIndex];
     state.mode = 'playing';
@@ -322,6 +351,7 @@
     state.wave = lvl.startWave;
     state.harmony = 0;
     state.growth = 0.25;
+    state.polePolarities = ['amber', 'jade', 'amber', 'jade'];
     state.polarityFlipped = false;
     state.flipFlash = 0;
     state.pulseWave = 0;
@@ -335,8 +365,10 @@
 
     renderLives();
     updateHUD();
+    syncSwitchUI();
     hideAllOverlays();
     hud.classList.remove('hidden');
+    switchPanel.classList.remove('hidden');
     bottomHint.classList.remove('hidden');
     Sound.init();
     Sound.pulse();
@@ -362,6 +394,7 @@
       growthSummaryEl.textContent = 'The roots held steady; new buds await next season.';
     }
     hud.classList.add('hidden');
+    switchPanel.classList.add('hidden');
     bottomHint.classList.add('hidden');
     gameOverOverlay.classList.remove('hidden');
   }
@@ -369,8 +402,10 @@
   function flipPolarity() {
     if (state.mode !== 'playing') return;
     state.polarityFlipped = !state.polarityFlipped;
+    state.polePolarities = state.polePolarities.map((p) => (p === 'amber' ? 'jade' : 'amber'));
     state.flipFlash = 1;
     Sound.flip();
+    syncSwitchUI();
     addRipple(cx, cy, ringRadius * 0.85, ringRadius * 1.28,
       state.polarityFlipped ? 'rgba(123, 224, 199, 0.5)' : 'rgba(247, 197, 107, 0.5)');
   }
@@ -458,9 +493,7 @@
   }
 
   function getPolePolarity(index) {
-    const isEven = index % 2 === 0;
-    const positive = state.polarityFlipped ? !isEven : isEven;
-    return positive ? 'amber' : 'jade';
+    return state.polePolarities[index];
   }
 
   function update(dt) {
@@ -927,6 +960,25 @@
       ctx.stroke();
     }
 
+    // Brass quadrupole coil arms linking central machine to the 4 poles
+    for (let i = 0; i < 4; i++) {
+      const a = state.ringAngle + (i * Math.PI) / 2;
+      const isAmber = getPolePolarity(i) === 'amber';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (islandRadius * 0.72), Math.sin(a) * (islandRadius * 0.72));
+      ctx.lineTo(Math.cos(a) * (ringRadius - 18), Math.sin(a) * (ringRadius - 18));
+      ctx.strokeStyle = isAmber ? 'rgba(217, 152, 62, 0.72)' : 'rgba(64, 181, 156, 0.72)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (islandRadius * 0.72), Math.sin(a) * (islandRadius * 0.72));
+      ctx.lineTo(Math.cos(a) * (ringRadius - 18), Math.sin(a) * (ringRadius - 18));
+      ctx.strokeStyle = 'rgba(255, 250, 236, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
     for (let i = 0; i < 4; i++) {
       const angle = state.ringAngle + (i * Math.PI) / 2;
       const px = Math.cos(angle) * ringRadius;
@@ -961,6 +1013,17 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(isAmber ? '+' : '−', px, py + 0.5);
+
+      // Small numbered switch badge beside each pole
+      const bx = Math.cos(angle) * (ringRadius + 29);
+      const by = Math.sin(angle) * (ringRadius + 29);
+      ctx.beginPath();
+      ctx.arc(bx, by, 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(36, 48, 40, 0.78)';
+      ctx.fill();
+      ctx.fillStyle = '#fffdf8';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.fillText(String(i + 1), bx, by + 0.5);
     }
     ctx.restore();
   }
@@ -1199,9 +1262,20 @@
     if (e.code === 'KeyE' || e.code === 'KeyW' || e.code === 'ArrowUp') {
       if (state.mode === 'playing') triggerHarmonyPulse();
     }
+    if (e.code === 'Digit1') togglePole(0);
+    if (e.code === 'Digit2') togglePole(1);
+    if (e.code === 'Digit3') togglePole(2);
+    if (e.code === 'Digit4') togglePole(3);
     if (e.code === 'Escape' && state.mode === 'playing') {
       showMainMenu();
     }
+  });
+
+  switchButtons.forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePole(Number(btn.dataset.pole));
+    });
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
