@@ -652,6 +652,20 @@
       o.dist = Math.hypot(o.x - cx, o.y - cy);
       o.angle = Math.atan2(o.y - cy, o.x - cx);
 
+      // Subtle trailing sparkle particle from glowing ions
+      if (Math.random() < dt * 7 && particles.length < 180) {
+        particles.push({
+          x: o.x + (Math.random() - 0.5) * 6,
+          y: o.y + (Math.random() - 0.5) * 6,
+          vx: -o.vx * 0.12 + (Math.random() - 0.5) * 18,
+          vy: -o.vy * 0.12 + (Math.random() - 0.5) * 18,
+          size: 1.8 + Math.random() * 2.2,
+          color: o.type === 'amber' ? '#ffe082' : o.type === 'jade' ? '#7be0c7' : o.type === 'sakura' ? '#ffb7cf' : '#c084fc',
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6
+        });
+      }
+
       const ox = o.x;
       const oy = o.y;
 
@@ -1278,6 +1292,17 @@
           ctx.setLineDash(same ? [] : [4, 5]);
           ctx.stroke();
           ctx.setLineDash([]);
+
+          // Animated attraction pulse beads flowing along matching focusing beam
+          if (same) {
+            const t = (state.time * 1.8) % 1;
+            const bx = ox + (px - ox) * t;
+            const by = oy + (py - oy) * t;
+            ctx.beginPath();
+            ctx.arc(bx, by, 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = isAmber ? '#ffe49e' : '#a8f5e2';
+            ctx.fill();
+          }
         }
       }
 
@@ -1413,18 +1438,23 @@
 
       if (o.type === 'amber' || o.type === 'jade') {
         const isAmber = o.type === 'amber';
-        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, o.radius * 2.1);
-        g.addColorStop(0, isAmber ? 'rgba(255, 224, 130, 0.9)' : 'rgba(130, 238, 212, 0.9)');
+        const pulse = 1 + Math.sin(state.time * 5 + o.wobble) * 0.16;
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, o.radius * 2.7 * pulse);
+        g.addColorStop(0, isAmber ? 'rgba(255, 232, 150, 0.95)' : 'rgba(145, 248, 224, 0.95)');
+        g.addColorStop(0.5, isAmber ? 'rgba(242, 168, 64, 0.35)' : 'rgba(54, 168, 144, 0.35)');
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(0, 0, o.radius * 2.1, 0, Math.PI * 2);
+        ctx.arc(0, 0, o.radius * 2.7 * pulse, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.shadowColor = isAmber ? '#f7c56b' : '#7be0c7';
+        ctx.shadowBlur = 12;
         ctx.fillStyle = isAmber ? '#f2a840' : '#36a890';
         ctx.beginPath();
         ctx.arc(0, 0, o.radius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.shadowBlur = 0;
         ctx.fillStyle = '#fffdf8';
         ctx.font = 'bold 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
