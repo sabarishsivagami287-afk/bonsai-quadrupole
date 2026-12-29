@@ -189,7 +189,19 @@
     time: 0,
     spawnTimer: 0.9,
     orbsCaught: 0,
-    keys: { left: false, right: false }
+    keys: { left: false, right: false, up: false, down: false }
+  };
+
+  // Player-controlled ion gliding through the winding track
+  const playerIon = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    polarity: 'amber',
+    radius: 13,
+    trail: []
   };
 
   const orbs = [];
@@ -363,6 +375,14 @@
     popups.length = 0;
     ripples.length = 0;
 
+    playerIon.angle = 0;
+    playerIon.x = cx + ringRadius * 1.38;
+    playerIon.y = cy;
+    playerIon.vx = 0;
+    playerIon.vy = 0;
+    playerIon.polarity = 'amber';
+    playerIon.trail.length = 0;
+
     renderLives();
     updateHUD();
     syncSwitchUI();
@@ -403,6 +423,7 @@
     if (state.mode !== 'playing') return;
     state.polarityFlipped = !state.polarityFlipped;
     state.polePolarities = state.polePolarities.map((p) => (p === 'amber' ? 'jade' : 'amber'));
+    playerIon.polarity = playerIon.polarity === 'amber' ? 'jade' : 'amber';
     state.flipFlash = 1;
     Sound.flip();
     syncSwitchUI();
@@ -502,11 +523,31 @@
     if (state.mode === 'title') {
       state.ringAngle += dt * 0.22;
       state.targetAngle = state.ringAngle;
+      playerIon.angle += dt * 0.55;
+      const tr = ringRadius * 1.34 + Math.sin(playerIon.angle * 3) * 28;
+      playerIon.x = cx + Math.cos(playerIon.angle) * tr;
+      playerIon.y = cy + Math.sin(playerIon.angle) * tr;
     } else if (state.mode === 'playing') {
       if (state.keys.left) state.targetAngle -= dt * settings.sensitivity;
       if (state.keys.right) state.targetAngle += dt * settings.sensitivity;
       const diff = normalizeAngle(state.targetAngle - state.ringAngle);
       state.ringAngle += diff * Math.min(1, dt * 12);
+
+      // Update player-controlled ion smoothly along the winding track
+      const targetR = ringRadius * 1.34 + Math.sin(state.targetAngle * 3) * 28;
+      const tx = cx + Math.cos(state.targetAngle) * targetR;
+      const ty = cy + Math.sin(state.targetAngle) * targetR;
+      if (state.keys.up) playerIon.vy -= 220 * dt;
+      if (state.keys.down) playerIon.vy += 220 * dt;
+      playerIon.x += (tx - playerIon.x) * Math.min(1, dt * 8);
+      playerIon.y += (ty - playerIon.y) * Math.min(1, dt * 8) + playerIon.vy * dt;
+      playerIon.vy *= 0.85;
+      playerIon.trail.push({ x: playerIon.x, y: playerIon.y, life: 0.45 });
+      if (playerIon.trail.length > 22) playerIon.trail.shift();
+      for (let t = playerIon.trail.length - 1; t >= 0; t--) {
+        playerIon.trail[t].life -= dt;
+        if (playerIon.trail[t].life <= 0) playerIon.trail.splice(t, 1);
+      }
     }
 
     if (state.flipFlash > 0) state.flipFlash = Math.max(0, state.flipFlash - dt * 3.5);
@@ -931,6 +972,65 @@
     }
   }
 
+  function drawWindingTrackAndPlayer() {
+    ctx.save();
+    // Winding harmonic track curving around the bonsai terrace
+    ctx.beginPath();
+    const steps = 120;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const r = ringRadius * 1.34 + Math.sin(a * 3) * 28;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(255, 250, 236, 0.22)';
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(247, 226, 174, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 10]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Player ion glowing trail
+    const isAmber = playerIon.polarity === 'amber';
+    for (const pt of playerIon.trail) {
+      const alpha = Math.max(0, pt.life / 0.45) * 0.45;
+      ctx.fillStyle = isAmber ? `rgba(247, 197, 107, ${alpha})` : `rgba(123, 224, 199, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 7 * (pt.life / 0.45), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Player ion aura & core
+    const g = ctx.createRadialGradient(playerIon.x, playerIon.y, 2, playerIon.x, playerIon.y, 28);
+    g.addColorStop(0, isAmber ? 'rgba(255, 224, 130, 0.95)' : 'rgba(130, 238, 212, 0.95)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(playerIon.x, playerIon.y, 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isAmber ? '#f2a840' : '#36a890';
+    ctx.strokeStyle = '#fffdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(playerIon.x, playerIon.y, playerIon.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fffdf8';
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isAmber ? '+' : '−', playerIon.x, playerIon.y + 0.5);
+    ctx.restore();
+  }
+
   function drawQuadrupoleField() {
     ctx.save();
     ctx.translate(cx, cy);
@@ -1222,6 +1322,7 @@
     }
     drawPondBackground();
     drawTerraceEnvironment();
+    drawWindingTrackAndPlayer();
     drawQuadrupoleField();
     drawBonsaiIsland();
     drawOrbs();
@@ -1255,6 +1356,8 @@
   window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = true;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = true;
     if (e.code === 'Space') {
       e.preventDefault();
       if (state.mode === 'playing') flipPolarity();
@@ -1280,6 +1383,8 @@
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = false;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = false;
   });
 
   // Menu Navigation
