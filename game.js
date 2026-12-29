@@ -61,8 +61,8 @@
     {
       id: 1,
       name: 'Summer Koi',
-      tag: 'BALANCED',
-      desc: 'Lively pond ripples with brisk dewfall.',
+      tag: 'SPLIT LANES',
+      desc: 'Dual targets & split winding lanes across koi waters.',
       startWave: 2,
       speedMult: 1.08,
       pondColors: ['#bfe2d4', '#86c1b3', '#56978c', '#366862'],
@@ -1184,6 +1184,57 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(gates[g], 0, 0.5);
+      ctx.restore();
+    }
+
+    // Level 2: Split parallel lane & dual targets
+    if (settings.levelIndex === 1) {
+      ctx.save();
+      ctx.beginPath();
+      const steps = 140;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const r = getTubeRadius(a) + 34 + Math.cos(a * 4) * 10;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(64, 181, 156, 0.42)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 250, 236, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 10]);
+      ctx.lineDashOffset = state.time * 24;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Dual target shrines on opposite curves
+      const dualTargets = [
+        { a: -Math.PI / 2, offset: 0, color: '#f2a840', sym: '+' },
+        { a: Math.PI / 2, offset: 34, color: '#36a890', sym: '−' }
+      ];
+      for (const dtgt of dualTargets) {
+        const tr = getTubeRadius(dtgt.a) + dtgt.offset;
+        const tx = cx + Math.cos(dtgt.a) * tr;
+        const ty = cy + Math.sin(dtgt.a) * tr;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 16 + Math.sin(state.time * 4) * 2.5, 0, Math.PI * 2);
+        ctx.strokeStyle = dtgt.color;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = dtgt.color;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fffdf8';
+        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dtgt.sym, tx, ty + 0.5);
+      }
       ctx.restore();
     }
 
