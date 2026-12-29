@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kokedama — Bonsai Quadrupole</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Minimal Top HUD -->
+    <header id="hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="scoreValue" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill combo-pill" id="comboPill">
+          <span class="hud-label">COMBO</span>
+          <span id="comboValue" class="hud-value">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="hud-pill wave-pill">
+          <span class="hud-label">SEASON</span>
+          <span id="waveValue" class="hud-value">1</span>
+        </div>
+        <div class="harmony-wrap" title="Harmony Pulse (Space/E)">
+          <div class="harmony-bar-bg">
+            <div id="harmonyFill" class="harmony-bar-fill"></div>
+          </div>
+          <span id="harmonyLabel" class="harmony-label">HARMONY</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill petals-pill" aria-label="Bonsai Vitality">
+          <span class="hud-label">BLOOM</span>
+          <div id="livesContainer" class="lives-dots"></div>
+        </div>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Title Overlay -->
+    <section id="titleOverlay" class="overlay">
+      <div class="card washi-card">
+        <div class="card-badge">MINIATURE GARDEN ARCADE</div>
+        <h1 class="title">Bonsai<br /><span>Quadrupole</span></h1>
+        <p class="subtitle">
+          Rotate the four garden poles to guide <strong class="amber-txt">Sun Dew (+)</strong>
+          and <strong class="jade-txt">Jade Mist (−)</strong> into your bonsai.
+          Deflect dark thorns and bloom your tree.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd>
+            <span>Rotate Ring</span>
+          </div>
+          <div class="control-item">
+            <kbd>Space</kbd> / <kbd>Click</kbd>
+            <span>Flip Polarity</span>
+          </div>
+          <div class="control-item">
+            <kbd>E</kbd> / <kbd>↑</kbd>
+            <span>Harmony Pulse</span>
+          </div>
+          <div class="control-item">
+            <span class="mouse-icon">🖱</span>
+            <span>Follow Cursor</span>
+          </div>
+        </div>
+
+        <button id="startBtn" class="primary-btn">Enter the Garden</button>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay hidden">
+      <div class="card washi-card">
+        <div class="card-badge">AUTUMN REST</div>
+        <h2 class="title small">Stillness</h2>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="finalScore" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">BEST</span>
+            <span id="bestScore" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">SEASON</span>
+            <span id="finalWave" class="stat-num">1</span>
+          </div>
+        </div>
+        <p id="growthSummary" class="subtitle small-sub">Your bonsai bloomed gracefully.</p>
+        <button id="restartBtn" class="primary-btn">Tend Again</button>
+      </div>
+    </section>
+
+    <!-- Bottom hint during play -->
+    <div id="bottomHint" class="bottom-hint hidden">
+      <span>Move Mouse or A/D to Rotate</span>
+      <span class="dot">•</span>
+      <span>Click / Space to Flip Polarity</span>
+      <span class="dot">•</span>
+      <span>E / W to Pulse</span>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
