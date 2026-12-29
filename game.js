@@ -496,9 +496,16 @@
     else type = Math.random() < 0.5 ? 'amber' : 'jade';
 
     const baseSpeed = (88 + state.wave * 11 + Math.random() * 24) * lvl.speedMult;
+    const startDist = Math.max(ringRadius + 240, maxDist);
+    const startX = cx + Math.cos(angle) * startDist;
+    const startY = cy + Math.sin(angle) * startDist;
     orbs.push({
+      x: startX,
+      y: startY,
+      vx: -Math.cos(angle) * baseSpeed,
+      vy: -Math.sin(angle) * baseSpeed,
       angle,
-      dist: Math.max(ringRadius + 240, maxDist),
+      dist: startDist,
       speed: baseSpeed,
       spin: (Math.random() - 0.5) * (0.28 + state.wave * 0.03),
       type,
@@ -601,35 +608,52 @@
     const lvl = LEVELS[settings.levelIndex];
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
-      o.dist -= o.speed * dt;
-      o.angle += o.spin * dt * (1 + (ringRadius * 1.4) / Math.max(80, o.dist));
       o.wobble += dt * 4;
 
-      // Four-pole electrostatic focusing & guiding force
+      // Smooth 2D velocity steering toward bonsai center
+      const dxC = cx - o.x;
+      const dyC = cy - o.y;
+      const dC = Math.max(1, Math.hypot(dxC, dyC));
+      const nxC = dxC / dC;
+      const nyC = dyC / dC;
+      // Gentle tangential swirl + inward pull
+      o.vx += (nxC * o.speed - nyC * o.spin * 110 - o.vx) * Math.min(1, dt * 1.6);
+      o.vy += (nyC * o.speed + nxC * o.spin * 110 - o.vy) * Math.min(1, dt * 1.6);
+
+      // Four-pole electrostatic focusing & repelling force
       if (o.type === 'amber' || o.type === 'jade') {
-        const ox0 = cx + Math.cos(o.angle) * o.dist;
-        const oy0 = cy + Math.sin(o.angle) * o.dist;
-        let steerAngle = 0;
-        let radialPull = 0;
         for (let p = 0; p < 4; p++) {
           const pAngle = state.ringAngle + (p * Math.PI) / 2;
           const px = cx + Math.cos(pAngle) * ringRadius;
           const py = cy + Math.sin(pAngle) * ringRadius;
-          const d = Math.hypot(ox0 - px, oy0 - py);
-          if (d < 220 && d > 12) {
-            const strength = (1 - d / 220) * 1.4;
+          const pdx = px - o.x;
+          const pdy = py - o.y;
+          const pd = Math.hypot(pdx, pdy);
+          if (pd < 220 && pd > 12) {
+            const strength = (1 - pd / 220) * 180;
             const samePol = getPolePolarity(p) === o.type;
-            const da = normalizeAngle(pAngle - o.angle);
-            steerAngle += (samePol ? 1 : -0.65) * da * strength;
-            radialPull += (samePol ? 1 : -0.5) * strength * 18;
+            const sign = samePol ? 1 : -0.7;
+            o.vx += (pdx / pd) * strength * sign * dt;
+            o.vy += (pdy / pd) * strength * sign * dt;
           }
         }
-        o.angle += steerAngle * dt * 1.35;
-        o.dist = Math.max(islandRadius * 0.5, o.dist - radialPull * dt);
       }
 
-      const ox = cx + Math.cos(o.angle) * o.dist;
-      const oy = cy + Math.sin(o.angle) * o.dist;
+      // Clamp max velocity for smooth readable motion
+      const spd = Math.hypot(o.vx, o.vy);
+      const maxSpd = o.speed * 1.75;
+      if (spd > maxSpd) {
+        o.vx = (o.vx / spd) * maxSpd;
+        o.vy = (o.vy / spd) * maxSpd;
+      }
+
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.dist = Math.hypot(o.x - cx, o.y - cy);
+      o.angle = Math.atan2(o.y - cy, o.x - cx);
+
+      const ox = o.x;
+      const oy = o.y;
 
       let handled = false;
       if (o.dist <= ringRadius + 24 && o.dist >= ringRadius - 24) {
@@ -690,6 +714,36 @@
       }
       if (handled) continue;
 
+      // Check collision with player-controlled ion on the winding track
+      if (Math.hypot(ox - playerIon.x, oy - playerIon.y) <= o.radius + playerIon.radius + 4) {
+        if (o.type === 'thorn') {
+          state.score += 35;
+          spawnBurst(ox, oy, '#a774db', 10);
+          addPopup(ox, oy - 8, 'DEFLECT', '#6f4a99');
+          Sound.deflect();
+        } else if (o.type === 'sakura' || o.type === playerIon.polarity) {
+          const pts = 30 * state.combo;
+          state.score += pts;
+          state.combo = Math.min(12, state.combo + 1);
+          state.harmony = Math.min(100, state.harmony + 10);
+          spawnBurst(ox, oy, o.type === 'amber' ? '#f7c56b' : o.type === 'jade' ? '#7be0c7' : '#f4a3bc', 12);
+          addPopup(ox, oy - 8, `+${pts}`, '#217867');
+          Sound.catchOrb(state.combo, o.type === 'amber');
+          bumpCombo();
+        } else {
+          // Elastic bounce off mismatched player ion
+          const nx = (ox - playerIon.x) / Math.max(1, Math.hypot(ox - playerIon.x, oy - playerIon.y));
+          const ny = (oy - playerIon.y) / Math.max(1, Math.hypot(ox - playerIon.x, oy - playerIon.y));
+          o.vx = nx * o.speed * 1.3;
+          o.vy = ny * o.speed * 1.3;
+          spawnBurst(ox, oy, '#d97c6c', 6);
+          continue;
+        }
+        orbs.splice(i, 1);
+        updateHUD();
+        continue;
+      }
+
       if (o.dist <= islandRadius * 0.62) {
         if (o.type === 'thorn') {
           state.lives--;
@@ -712,6 +766,39 @@
         }
         orbs.splice(i, 1);
         updateHUD();
+      }
+    }
+
+    // Ion-to-ion elastic collision detection
+    for (let i = 0; i < orbs.length; i++) {
+      for (let j = i + 1; j < orbs.length; j++) {
+        const a = orbs[i];
+        const b = orbs[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const minDist = a.radius + b.radius + 2;
+        if (d > 0 && d < minDist) {
+          const nx = dx / d;
+          const ny = dy / d;
+          const overlap = (minDist - d) * 0.5;
+          a.x -= nx * overlap;
+          a.y -= ny * overlap;
+          b.x += nx * overlap;
+          b.y += ny * overlap;
+
+          // Exchange velocity along collision normal
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal < 0) {
+            const impulse = -0.85 * velAlongNormal;
+            a.vx -= impulse * nx;
+            a.vy -= impulse * ny;
+            b.vx += impulse * nx;
+            b.vy += impulse * ny;
+          }
+        }
       }
     }
   }
