@@ -37,6 +37,9 @@
   const comboEl = document.getElementById('comboValue');
   const comboPill = document.getElementById('comboPill');
   const waveEl = document.getElementById('waveValue');
+  const countdownEl = document.getElementById('countdownValue');
+  const waveProgressFill = document.getElementById('waveProgressFill');
+  const waveProgressLabel = document.getElementById('waveProgressLabel');
   const harmonyFill = document.getElementById('harmonyFill');
   const harmonyLabel = document.getElementById('harmonyLabel');
   const livesContainer = document.getElementById('livesContainer');
@@ -190,7 +193,12 @@
     shake: 0,
     time: 0,
     spawnTimer: 0.9,
+    waveTime: 30,
+    waveDuration: 30,
     orbsCaught: 0,
+    waveCatches: 0,
+    waveTarget: 12,
+    rewardFlash: 0,
     keys: { left: false, right: false, up: false, down: false }
   };
 
@@ -314,6 +322,17 @@
     comboEl.textContent = `x${state.combo}`;
     hudLevelNameEl.textContent = lvl.name.split(' ')[0].toUpperCase();
     waveEl.textContent = state.wave;
+    if (countdownEl) countdownEl.textContent = Math.max(0, Math.ceil(state.waveTime));
+
+    const progress = Math.min(100, (state.waveCatches / state.waveTarget) * 100);
+    if (waveProgressFill) {
+      waveProgressFill.style.width = `${progress}%`;
+      waveProgressFill.classList.toggle('urgent', state.waveTime <= 8);
+    }
+    if (waveProgressLabel) {
+      waveProgressLabel.textContent = `${Math.min(state.waveCatches, state.waveTarget)} / ${state.waveTarget} CAUGHT`;
+    }
+
     harmonyFill.style.width = `${Math.min(100, state.harmony)}%`;
     if (state.harmony >= 100) {
       harmonyFill.classList.add('ready');
@@ -322,6 +341,32 @@
       harmonyFill.classList.remove('ready');
       harmonyLabel.textContent = 'HARMONY';
     }
+  }
+
+  function completeWave(reason = 'caught') {
+    if (state.mode !== 'playing') return;
+
+    const bonus = 500 * state.wave + state.combo * 75;
+    state.score += bonus;
+    state.harmony = Math.min(100, state.harmony + 20);
+    state.growth = Math.min(1, state.growth + 0.08);
+    if (state.lives < state.maxLives) state.lives++;
+    renderLives();
+
+    state.wave++;
+    state.waveCatches = 0;
+    state.waveTarget = Math.min(18, state.waveTarget + 2);
+    state.waveDuration = Math.max(18, state.waveDuration - 1);
+    state.waveTime = state.waveDuration;
+    state.rewardFlash = 1;
+
+    const cxp = cx;
+    const cyp = cy - islandRadius;
+    addPopup(cxp, cyp, `WAVE COMPLETE +${bonus}`, '#b86e25');
+    addRipple(cx, cy, islandRadius * 0.5, ringRadius * 1.25, 'rgba(244, 190, 94, 0.72)');
+    spawnBurst(cxp, cyp, '#f4be5e', 22);
+    Sound.pulse();
+    updateHUD();
   }
 
   function bumpCombo() {
@@ -397,7 +442,12 @@
     state.pulseWave = 0;
     state.shake = 0;
     state.spawnTimer = 0.7;
+    state.waveDuration = Math.max(18, 32 - settings.levelIndex * 3 - Math.floor(lvl.startWave / 2));
+    state.waveTime = state.waveDuration;
     state.orbsCaught = 0;
+    state.waveCatches = 0;
+    state.waveTarget = 10 + settings.levelIndex * 2;
+    state.rewardFlash = 0;
     orbs.length = 0;
     particles.length = 0;
     popups.length = 0;
@@ -686,43 +736,6 @@
         o.vx = (o.vx / spd) * maxSpd;
         o.vy = (o.vy / spd) * maxSpd;
       }
-
-      o.x += o.vx * dt;
-      o.y += o.vy * dt;
-      o.dist = Math.hypot(o.x - cx, o.y - cy);
-      o.angle = Math.atan2(o.y - cy, o.x - cx);
-
-      // Subtle trailing sparkle particle from glowing ions
-      if (Math.random() < dt * 7 && particles.length < 180) {
-        particles.push({
-          x: o.x + (Math.random() - 0.5) * 6,
-          y: o.y + (Math.random() - 0.5) * 6,
-          vx: -o.vx * 0.12 + (Math.random() - 0.5) * 18,
-          vy: -o.vy * 0.12 + (Math.random() - 0.5) * 18,
-          size: 1.8 + Math.random() * 2.2,
-          color: o.type === 'amber' ? '#ffe082' : o.type === 'jade' ? '#7be0c7' : o.type === 'sakura' ? '#ffb7cf' : '#c084fc',
-          life: 0.35 + Math.random() * 0.25,
-          maxLife: 0.6
-        });
-      }
-
-      const ox = o.x;
-      const oy = o.y;
-
-      let handled = false;
-      if (o.dist <= ringRadius + 24 && o.dist >= ringRadius - 24) {
-        for (let p = 0; p < 4; p++) {
-          const pAngle = state.ringAngle + (p * Math.PI) / 2;
-          const px = cx + Math.cos(pAngle) * ringRadius;
-          const py = cy + Math.sin(pAngle) * ringRadius;
-          const d = Math.hypot(ox - px, oy - py);
-          if (d <= 28 + o.radius) {
-            const polePol = getPolePolarity(p);
-            if (o.type === 'sakura') {
-              const pts = 100 * state.combo;
-              state.score += pts;
-              state.combo = Math.min(12, state.combo + 1);
-              state.harmony = Math.min(100, state.harmony + 22);
               state.growth = Math.min(1, state.growth + 0.05);
               if (state.lives < state.maxLives) {
                 state.lives++;
@@ -1360,7 +1373,7 @@
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.quadraticCurveTo(Math.cos(midA) * ctrlR, Math.sin(midA) * ctrlR, x2, y2);
-      ctx.strokeStyle = `rgba(255, 250, 238, ${0.18 + state.flipFlash * 0.35})`;
+      ctx.strokeStyle = `rgba(255,250,238, ${0.18 + state.flipFlash * 0.35})`;
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
