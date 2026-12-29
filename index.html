@@ -250,6 +250,34 @@
       </div>
     </section>
 
+    <!-- Level Complete / Win Overlay -->
+    <section id="winOverlay" class="overlay hidden">
+      <div class="card washi-card sub-card win-card">
+        <div class="card-badge">GARDEN COMPLETE</div>
+        <h2 class="title small">Full Bloom!</h2>
+        <p id="winSummary" class="subtitle small-sub">The bonsai has reached perfect harmony.</p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">SCORE</span>
+            <span id="winScore" class="stat-num">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">BEST COMBO</span>
+            <span id="winCombo" class="stat-num">x1</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">REWARD</span>
+            <span id="winReward" class="stat-num">+0</span>
+          </div>
+        </div>
+        <div class="gameover-actions">
+          <button id="nextLevelBtn" class="menu-btn primary-btn">Next Season</button>
+          <button id="winRestartBtn" class="menu-btn">Play Again</button>
+          <button id="winMenuBtn" class="menu-btn back-btn">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Interactive 4-Switch Quadrupole Control Bar -->
     <div id="switchPanel" class="switch-panel hidden" aria-label="Quadrupole Pole Switches">
       <button class="pole-switch amber" data-pole="0" title="Toggle Pole 1 (Key 1)">

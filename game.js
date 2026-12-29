@@ -11,6 +11,7 @@
   const settingsOverlay = document.getElementById('settingsOverlay');
   const exitOverlay = document.getElementById('exitOverlay');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const winOverlay = document.getElementById('winOverlay');
 
   const startBtn = document.getElementById('startBtn');
   const levelsBtn = document.getElementById('levelsBtn');
@@ -229,6 +230,7 @@
     settingsOverlay.classList.add('hidden');
     exitOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
+    winOverlay.classList.add('hidden');
   }
 
   function showMainMenu() {
@@ -498,6 +500,12 @@
     gameOverOverlay.classList.remove('hidden');
   }
 
+  function triggerWin() {
+    state.mode = 'win';
+    hideAllOverlays();
+    winOverlay.classList.remove('hidden');
+  }
+
   function flipPolarity() {
     if (state.mode !== 'playing') return;
     state.polarityFlipped = !state.polarityFlipped;
@@ -599,14 +607,6 @@
     return a;
   }
 
-  function getPolePolarity(index) {
-    return state.polePolarities[index];
-  }
-
-  function update(dt) {
-    state.time += dt;
-
-    if (state.mode === 'title') {
       state.ringAngle += dt * 0.22;
       state.targetAngle = state.ringAngle;
       playerIon.angle += dt * 0.55;
