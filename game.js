@@ -6,10 +6,30 @@
   const hud = document.getElementById('hud');
   const bottomHint = document.getElementById('bottomHint');
   const titleOverlay = document.getElementById('titleOverlay');
+  const levelsOverlay = document.getElementById('levelsOverlay');
+  const instructionsOverlay = document.getElementById('instructionsOverlay');
+  const settingsOverlay = document.getElementById('settingsOverlay');
+  const exitOverlay = document.getElementById('exitOverlay');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
+
   const startBtn = document.getElementById('startBtn');
+  const levelsBtn = document.getElementById('levelsBtn');
+  const instructionsBtn = document.getElementById('instructionsBtn');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const exitBtn = document.getElementById('exitBtn');
+  const resumeFromExitBtn = document.getElementById('resumeFromExitBtn');
   const restartBtn = document.getElementById('restartBtn');
+  const gameOverMenuBtn = document.getElementById('gameOverMenuBtn');
   const muteBtn = document.getElementById('muteBtn');
+  const menuIconBtn = document.getElementById('menuIconBtn');
+
+  const levelsGrid = document.getElementById('levelsGrid');
+  const menuBestScoreEl = document.getElementById('menuBestScore');
+  const hudLevelNameEl = document.getElementById('hudLevelName');
+
+  const settingSound = document.getElementById('settingSound');
+  const settingPetals = document.getElementById('settingPetals');
+  const settingSensitivity = document.getElementById('settingSensitivity');
 
   const scoreEl = document.getElementById('scoreValue');
   const comboEl = document.getElementById('comboValue');
@@ -23,6 +43,58 @@
   const bestScoreEl = document.getElementById('bestScore');
   const finalWaveEl = document.getElementById('finalWave');
   const growthSummaryEl = document.getElementById('growthSummary');
+
+  // Seasonal Levels
+  const LEVELS = [
+    {
+      id: 0,
+      name: 'Spring Dawn',
+      tag: 'CALM',
+      desc: 'Gentle currents and soft drifting blossoms.',
+      startWave: 1,
+      speedMult: 0.9,
+      pondColors: ['#c8e4d8', '#9ec9ba', '#6ea295', '#48766c'],
+      petalColor: '#ffd5e2'
+    },
+    {
+      id: 1,
+      name: 'Summer Koi',
+      tag: 'BALANCED',
+      desc: 'Lively pond ripples with brisk dewfall.',
+      startWave: 2,
+      speedMult: 1.08,
+      pondColors: ['#bfe2d4', '#86c1b3', '#56978c', '#366862'],
+      petalColor: '#ffe8d2'
+    },
+    {
+      id: 2,
+      name: 'Autumn Maple',
+      tag: 'BRISK',
+      desc: 'Faster thorns sweep across amber waters.',
+      startWave: 4,
+      speedMult: 1.24,
+      pondColors: ['#e3d9c6', '#c5b89e', '#8f8c73', '#5b6150'],
+      petalColor: '#f2b17a'
+    },
+    {
+      id: 3,
+      name: 'Eternal Sakura',
+      tag: 'MASTER',
+      desc: 'Relentless harmony for seasoned gardeners.',
+      startWave: 6,
+      speedMult: 1.4,
+      pondColors: ['#ead8e0', '#c9a9b9', '#8f7289', '#5a445d'],
+      petalColor: '#ffc2d6'
+    }
+  ];
+
+  // Settings
+  const settings = {
+    sound: true,
+    petals: true,
+    sensitivity: 3.1,
+    levelIndex: 0
+  };
 
   // Audio synthesizer (pentatonic koto/bell garden tones)
   const Sound = {
@@ -39,7 +111,7 @@
       }
     },
     tone(freq, duration = 0.28, type = 'sine', vol = 0.08, slide = 0) {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || !settings.sound || !this.ctx) return;
       const t = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -103,18 +175,17 @@
     lives: 5,
     maxLives: 5,
     wave: 1,
-    harmony: 0, // 0..100
-    growth: 0.25, // 0.25..1.0 (visually blooms bonsai)
+    harmony: 0,
+    growth: 0.25,
     ringAngle: -Math.PI / 4,
     targetAngle: -Math.PI / 4,
-    polarityFlipped: false, // false: 0/2 = +amber, 1/3 = -jade
+    polarityFlipped: false,
     flipFlash: 0,
     pulseWave: 0,
     shake: 0,
     time: 0,
     spawnTimer: 0.9,
     orbsCaught: 0,
-    useMouse: false,
     keys: { left: false, right: false }
   };
 
@@ -125,7 +196,43 @@
   const popups = [];
   const koi = [];
 
-  // Initialize decorative koi & drifting sakura petals
+  function hideAllOverlays() {
+    titleOverlay.classList.add('hidden');
+    levelsOverlay.classList.add('hidden');
+    instructionsOverlay.classList.add('hidden');
+    settingsOverlay.classList.add('hidden');
+    exitOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+  }
+
+  function showMainMenu() {
+    state.mode = 'title';
+    hideAllOverlays();
+    hud.classList.add('hidden');
+    bottomHint.classList.add('hidden');
+    menuBestScoreEl.textContent = state.best.toLocaleString();
+    titleOverlay.classList.remove('hidden');
+  }
+
+  function renderLevelsGrid() {
+    levelsGrid.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const card = document.createElement('div');
+      card.className = 'level-card' + (settings.levelIndex === idx ? ' selected' : '');
+      card.innerHTML = `
+        <div class="level-tag">${lvl.tag}</div>
+        <div class="level-name">${lvl.name}</div>
+        <div class="level-desc">${lvl.desc}</div>
+      `;
+      card.addEventListener('click', () => {
+        settings.levelIndex = idx;
+        renderLevelsGrid();
+        resetGame();
+      });
+      levelsGrid.appendChild(card);
+    });
+  }
+
   function initAmbience() {
     ambientPetals.length = 0;
     for (let i = 0; i < 24; i++) {
@@ -183,8 +290,10 @@
   }
 
   function updateHUD() {
+    const lvl = LEVELS[settings.levelIndex];
     scoreEl.textContent = Math.floor(state.score).toLocaleString();
     comboEl.textContent = `x${state.combo}`;
+    hudLevelNameEl.textContent = lvl.name.split(' ')[0].toUpperCase();
     waveEl.textContent = state.wave;
     harmonyFill.style.width = `${Math.min(100, state.harmony)}%`;
     if (state.harmony >= 100) {
@@ -204,12 +313,13 @@
   }
 
   function resetGame() {
+    const lvl = LEVELS[settings.levelIndex];
     state.mode = 'playing';
     state.score = 0;
     state.combo = 1;
     state.maxCombo = 1;
     state.lives = state.maxLives;
-    state.wave = 1;
+    state.wave = lvl.startWave;
     state.harmony = 0;
     state.growth = 0.25;
     state.polarityFlipped = false;
@@ -225,8 +335,7 @@
 
     renderLives();
     updateHUD();
-    titleOverlay.classList.add('hidden');
-    gameOverOverlay.classList.add('hidden');
+    hideAllOverlays();
     hud.classList.remove('hidden');
     bottomHint.classList.remove('hidden');
     Sound.init();
@@ -241,6 +350,7 @@
       state.best = Math.floor(state.score);
       localStorage.setItem('bonsai_quad_best', String(state.best));
     }
+    menuBestScoreEl.textContent = state.best.toLocaleString();
     finalScoreEl.textContent = Math.floor(state.score).toLocaleString();
     bestScoreEl.textContent = state.best.toLocaleString();
     finalWaveEl.textContent = state.wave;
@@ -291,9 +401,7 @@
       orbs.splice(i, 1);
       cleared++;
     }
-    if (cleared > 0) {
-      state.growth = Math.min(1, state.growth + 0.08);
-    }
+    if (cleared > 0) state.growth = Math.min(1, state.growth + 0.08);
     updateHUD();
   }
 
@@ -322,6 +430,7 @@
   }
 
   function spawnOrb() {
+    const lvl = LEVELS[settings.levelIndex];
     const maxDist = Math.hypot(width, height) * 0.54;
     const angle = Math.random() * Math.PI * 2;
     const roll = Math.random();
@@ -330,7 +439,7 @@
     else if (roll < 0.09 + Math.min(0.28, 0.12 + state.wave * 0.02)) type = 'thorn';
     else type = Math.random() < 0.5 ? 'amber' : 'jade';
 
-    const baseSpeed = 88 + state.wave * 11 + Math.random() * 24;
+    const baseSpeed = (88 + state.wave * 11 + Math.random() * 24) * lvl.speedMult;
     orbs.push({
       angle,
       dist: Math.max(ringRadius + 240, maxDist),
@@ -357,19 +466,12 @@
   function update(dt) {
     state.time += dt;
 
-    // Gentle ring rotation
     if (state.mode === 'title') {
       state.ringAngle += dt * 0.22;
       state.targetAngle = state.ringAngle;
     } else if (state.mode === 'playing') {
-      if (state.keys.left) {
-        state.useMouse = false;
-        state.targetAngle -= dt * 3.1;
-      }
-      if (state.keys.right) {
-        state.useMouse = false;
-        state.targetAngle += dt * 3.1;
-      }
+      if (state.keys.left) state.targetAngle -= dt * settings.sensitivity;
+      if (state.keys.right) state.targetAngle += dt * settings.sensitivity;
       const diff = normalizeAngle(state.targetAngle - state.ringAngle);
       state.ringAngle += diff * Math.min(1, dt * 12);
     }
@@ -378,19 +480,17 @@
     if (state.pulseWave > 0) state.pulseWave = Math.max(0, state.pulseWave - dt * 1.4);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
 
-    // Ambience: drifting petals & koi
-    for (const p of ambientPetals) {
-      p.x += p.vx * dt + Math.sin(state.time * 1.5 + p.rot) * 10 * dt;
-      p.y += p.vy * dt;
-      p.rot += p.vrot * dt;
-      if (p.x > width + 20) p.x = -20;
-      if (p.y > height + 20) p.y = -20;
+    if (settings.petals) {
+      for (const p of ambientPetals) {
+        p.x += p.vx * dt + Math.sin(state.time * 1.5 + p.rot) * 10 * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        if (p.x > width + 20) p.x = -20;
+        if (p.y > height + 20) p.y = -20;
+      }
     }
-    for (const k of koi) {
-      k.angle += k.speed * dt;
-    }
+    for (const k of koi) k.angle += k.speed * dt;
 
-    // Ripples
     for (let i = ripples.length - 1; i >= 0; i--) {
       const rp = ripples[i];
       rp.r += (rp.maxR - rp.r) * dt * 2.8 + dt * 28;
@@ -398,7 +498,6 @@
       if (rp.alpha <= 0 || rp.r >= rp.maxR) ripples.splice(i, 1);
     }
 
-    // Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx * dt;
@@ -409,7 +508,6 @@
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // Popups
     for (let i = popups.length - 1; i >= 0; i--) {
       const pp = popups[i];
       pp.y -= 36 * dt;
@@ -419,7 +517,6 @@
 
     if (state.mode !== 'playing') return;
 
-    // Spawner
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       spawnOrb();
@@ -427,7 +524,7 @@
       state.spawnTimer = interval * (0.85 + Math.random() * 0.3);
     }
 
-    // Update orbs & quadrupole interactions
+    const lvl = LEVELS[settings.levelIndex];
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
       o.dist -= o.speed * dt;
@@ -437,7 +534,6 @@
       const ox = cx + Math.cos(o.angle) * o.dist;
       const oy = cy + Math.sin(o.angle) * o.dist;
 
-      // Check pole collisions
       let handled = false;
       if (o.dist <= ringRadius + 24 && o.dist >= ringRadius - 24) {
         for (let p = 0; p < 4; p++) {
@@ -462,7 +558,6 @@
               Sound.catchSakura();
               bumpCombo();
             } else if (o.type === 'thorn') {
-              // Deflected safely by pole!
               state.score += 35;
               state.harmony = Math.min(100, state.harmony + 6);
               spawnBurst(px, py, '#a774db', 12);
@@ -470,7 +565,6 @@
               Sound.deflect();
               addRipple(px, py, 8, 42, 'rgba(167, 116, 219, 0.5)');
             } else if (o.type === polePol) {
-              // Matched polarity!
               const pts = 25 * state.combo;
               state.score += pts;
               state.combo = Math.min(12, state.combo + 1);
@@ -478,13 +572,12 @@
               state.harmony = Math.min(100, state.harmony + 10);
               state.orbsCaught++;
               state.growth = Math.min(1, state.growth + 0.015);
-              state.wave = 1 + Math.floor(state.orbsCaught / 12);
+              state.wave = lvl.startWave + Math.floor(state.orbsCaught / 12);
               spawnBurst(px, py, o.type === 'amber' ? '#f7c56b' : '#7be0c7', 12);
               addPopup(px, py - 8, `+${pts}`, o.type === 'amber' ? '#c8731e' : '#217867');
               Sound.catchOrb(state.combo, o.type === 'amber');
               bumpCombo();
             } else {
-              // Mismatched polarity: bounces gently off and resets combo
               state.combo = 1;
               spawnBurst(px, py, '#d97c6c', 8);
               addPopup(px, py - 8, 'OPPOSE', '#a84f40');
@@ -500,7 +593,6 @@
       }
       if (handled) continue;
 
-      // Reached bonsai center
       if (o.dist <= islandRadius * 0.62) {
         if (o.type === 'thorn') {
           state.lives--;
@@ -511,16 +603,13 @@
           addPopup(ox, oy - 12, '-1 BLOOM', '#9c3040');
           Sound.hurt();
           addRipple(cx, cy, islandRadius * 0.4, islandRadius * 1.4, 'rgba(185, 75, 91, 0.45)');
-          if (state.lives <= 0) {
-            triggerGameOver();
-          }
+          if (state.lives <= 0) triggerGameOver();
         } else if (o.type === 'sakura') {
           state.score += 50;
           state.harmony = Math.min(100, state.harmony + 12);
           spawnBurst(ox, oy, '#f4a3bc', 12);
           Sound.catchSakura();
         } else {
-          // Missed the pole: soft splash, combo drops
           state.combo = 1;
           addRipple(ox, oy, 6, 36, 'rgba(255, 255, 255, 0.5)');
         }
@@ -530,17 +619,16 @@
     }
   }
 
-  // Drawing helpers
   function drawPondBackground() {
+    const lvl = LEVELS[settings.levelIndex];
     const grad = ctx.createRadialGradient(cx, cy, islandRadius * 0.4, cx, cy, Math.max(width, height) * 0.72);
-    grad.addColorStop(0, '#c8e4d8');
-    grad.addColorStop(0.35, '#9ec9ba');
-    grad.addColorStop(0.7, '#6ea295');
-    grad.addColorStop(1, '#48766c');
+    grad.addColorStop(0, lvl.pondColors[0]);
+    grad.addColorStop(0.35, lvl.pondColors[1]);
+    grad.addColorStop(0.7, lvl.pondColors[2]);
+    grad.addColorStop(1, lvl.pondColors[3]);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle concentric water ripples around island
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const rr = islandRadius + 28 + i * 52 + Math.sin(state.time * 0.9 + i * 1.6) * 8;
@@ -552,7 +640,6 @@
     }
     ctx.restore();
 
-    // Koi fish swimming beneath the surface
     for (const k of koi) {
       const dist = ringRadius * k.dist;
       const kx = cx + Math.cos(k.angle) * dist;
@@ -564,8 +651,6 @@
       ctx.translate(kx, ky);
       ctx.rotate(heading + wiggle * 0.2);
       ctx.globalAlpha = 0.55;
-
-      // Tail
       ctx.beginPath();
       ctx.moveTo(-k.size * 0.8, 0);
       ctx.lineTo(-k.size * 1.65, -k.size * 0.45 + Math.sin(state.time * 6 + k.phase) * 4);
@@ -573,14 +658,10 @@
       ctx.closePath();
       ctx.fillStyle = k.colors.body;
       ctx.fill();
-
-      // Body
       ctx.beginPath();
       ctx.ellipse(0, 0, k.size, k.size * 0.42, 0, 0, Math.PI * 2);
       ctx.fillStyle = k.colors.body;
       ctx.fill();
-
-      // Pattern spot
       ctx.beginPath();
       ctx.ellipse(k.size * 0.22, 0, k.size * 0.34, k.size * 0.24, 0, 0, Math.PI * 2);
       ctx.fillStyle = k.colors.spot;
@@ -593,7 +674,6 @@
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer faint ring guide
     ctx.beginPath();
     ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255, 250, 240, 0.32)';
@@ -602,7 +682,6 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Classic hyperbolic quadrupole field lines between poles
     for (let i = 0; i < 4; i++) {
       const a1 = state.ringAngle + (i * Math.PI) / 2;
       const a2 = a1 + Math.PI / 2;
@@ -612,28 +691,22 @@
       const y2 = Math.sin(a2) * ringRadius;
       const midA = a1 + Math.PI / 4;
       const ctrlR = ringRadius * 0.42;
-      const cx1 = Math.cos(midA) * ctrlR;
-      const cy1 = Math.sin(midA) * ctrlR;
-
       ctx.beginPath();
       ctx.moveTo(x1, y1);
-      ctx.quadraticCurveTo(cx1, cy1, x2, y2);
+      ctx.quadraticCurveTo(Math.cos(midA) * ctrlR, Math.sin(midA) * ctrlR, x2, y2);
       ctx.strokeStyle = `rgba(255, 250, 238, ${0.18 + state.flipFlash * 0.35})`;
       ctx.lineWidth = 1.6;
       ctx.stroke();
     }
 
-    // Draw the 4 garden poles
     for (let i = 0; i < 4; i++) {
       const angle = state.ringAngle + (i * Math.PI) / 2;
       const px = Math.cos(angle) * ringRadius;
       const py = Math.sin(angle) * ringRadius;
-      const pol = getPolePolarity(i);
-      const isAmber = pol === 'amber';
+      const isAmber = getPolePolarity(i) === 'amber';
       const coreColor = isAmber ? '#f0a642' : '#40b59c';
       const glowColor = isAmber ? 'rgba(247, 197, 107, 0.48)' : 'rgba(123, 224, 199, 0.48)';
 
-      // Outer aura
       const glow = ctx.createRadialGradient(px, py, 6, px, py, 34);
       glow.addColorStop(0, glowColor);
       glow.addColorStop(1, 'rgba(255,255,255,0)');
@@ -642,7 +715,6 @@
       ctx.arc(px, py, 34, 0, Math.PI * 2);
       ctx.fill();
 
-      // Stone lantern base ring
       ctx.beginPath();
       ctx.arc(px, py, 19, 0, Math.PI * 2);
       ctx.fillStyle = '#fdfaf2';
@@ -651,20 +723,17 @@
       ctx.strokeStyle = coreColor;
       ctx.stroke();
 
-      // Inner jewel
       ctx.beginPath();
       ctx.arc(px, py, 12, 0, Math.PI * 2);
       ctx.fillStyle = coreColor;
       ctx.fill();
 
-      // Polarity glyph (+ or −)
       ctx.fillStyle = '#fffdf8';
       ctx.font = 'bold 16px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(isAmber ? '+' : '−', px, py + 0.5);
     }
-
     ctx.restore();
   }
 
@@ -672,13 +741,11 @@
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Island water shadow
     ctx.beginPath();
     ctx.arc(0, 8, islandRadius * 0.86, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(25, 48, 38, 0.28)';
     ctx.fill();
 
-    // Mossy stone base
     const stoneGrad = ctx.createRadialGradient(-18, -18, 12, 0, 0, islandRadius * 0.82);
     stoneGrad.addColorStop(0, '#97b278');
     stoneGrad.addColorStop(0.68, '#668754');
@@ -691,27 +758,21 @@
     ctx.strokeStyle = 'rgba(235, 240, 222, 0.35)';
     ctx.stroke();
 
-    // Ceramic bonsai pot (seen from angled top-down view)
     ctx.fillStyle = '#5a7870';
     ctx.beginPath();
     ctx.ellipse(0, 18, islandRadius * 0.48, islandRadius * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = '#c57a5a'; // warm terracotta rim
+    ctx.fillStyle = '#c57a5a';
     ctx.beginPath();
     ctx.ellipse(0, 12, islandRadius * 0.46, islandRadius * 0.24, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = '#473d33'; // rich soil
+    ctx.fillStyle = '#473d33';
     ctx.beginPath();
     ctx.ellipse(0, 11, islandRadius * 0.39, islandRadius * 0.19, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Swaying miniature bonsai tree
     const sway = Math.sin(state.time * 1.4) * 3;
-    const g = state.growth; // 0.25..1.0
-
-    // Trunk
+    const g = state.growth;
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#5b4130';
     ctx.lineWidth = 10 + g * 4;
@@ -720,19 +781,16 @@
     ctx.bezierCurveTo(-18, -8, 12 + sway * 0.5, -24, 2 + sway, -44 - g * 12);
     ctx.stroke();
 
-    // Left & right branches
     ctx.lineWidth = 6 + g * 2;
     ctx.beginPath();
     ctx.moveTo(-4, -12);
     ctx.quadraticCurveTo(-24, -18, -32 - g * 10 + sway * 0.6, -28 - g * 6);
     ctx.stroke();
-
     ctx.beginPath();
     ctx.moveTo(4, -22);
     ctx.quadraticCurveTo(22, -26, 30 + g * 10 + sway * 0.7, -34 - g * 8);
     ctx.stroke();
 
-    // Foliage pads (layered clouds)
     const pads = [
       { x: -32 - g * 8 + sway * 0.6, y: -30 - g * 6, r: 17 + g * 9, c1: '#69995a', c2: '#486e3e' },
       { x: 30 + g * 8 + sway * 0.7, y: -36 - g * 8, r: 16 + g * 8, c1: '#6f9f5f', c2: '#4a7040' },
@@ -748,20 +806,16 @@
       ctx.fill();
     }
 
-    // Sakura blossoms appear as the tree grows
     const blossomCount = Math.floor(3 + g * 11);
     for (let i = 0; i < blossomCount; i++) {
       const p = pads[i % pads.length];
-      const ba = i * 2.3999; // golden angle spread
+      const ba = i * 2.3999;
       const br = (p.r * 0.55) * (((i * 37) % 100) / 100);
-      const bx = p.x + Math.cos(ba) * br;
-      const by = p.y + Math.sin(ba) * br * 0.75;
       ctx.beginPath();
-      ctx.arc(bx, by, 3.2 + (i % 2) * 1.4, 0, Math.PI * 2);
+      ctx.arc(p.x + Math.cos(ba) * br, p.y + Math.sin(ba) * br * 0.75, 3.2 + (i % 2) * 1.4, 0, Math.PI * 2);
       ctx.fillStyle = i % 3 === 0 ? '#ffd2e0' : '#f295b3';
       ctx.fill();
     }
-
     ctx.restore();
   }
 
@@ -769,20 +823,20 @@
     for (const o of orbs) {
       const x = cx + Math.cos(o.angle) * o.dist;
       const y = cy + Math.sin(o.angle) * o.dist;
-
       ctx.save();
       ctx.translate(x, y);
 
-      if (o.type === 'amber') {
+      if (o.type === 'amber' || o.type === 'jade') {
+        const isAmber = o.type === 'amber';
         const g = ctx.createRadialGradient(0, 0, 2, 0, 0, o.radius * 2.1);
-        g.addColorStop(0, 'rgba(255, 224, 130, 0.9)');
-        g.addColorStop(1, 'rgba(240, 166, 66, 0)');
+        g.addColorStop(0, isAmber ? 'rgba(255, 224, 130, 0.9)' : 'rgba(130, 238, 212, 0.9)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(0, 0, o.radius * 2.1, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#f2a840';
+        ctx.fillStyle = isAmber ? '#f2a840' : '#36a890';
         ctx.beginPath();
         ctx.arc(0, 0, o.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -790,25 +844,7 @@
         ctx.font = 'bold 12px system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('+', 0, 0.5);
-      } else if (o.type === 'jade') {
-        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, o.radius * 2.1);
-        g.addColorStop(0, 'rgba(130, 238, 212, 0.9)');
-        g.addColorStop(1, 'rgba(64, 181, 156, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, o.radius * 2.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#36a890';
-        ctx.beginPath();
-        ctx.arc(0, 0, o.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fffdf8';
-        ctx.font = 'bold 12px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('−', 0, 0.5);
+        ctx.fillText(isAmber ? '+' : '−', 0, 0.5);
       } else if (o.type === 'sakura') {
         ctx.rotate(state.time * 2 + o.wobble);
         ctx.fillStyle = '#f59ab7';
@@ -823,7 +859,6 @@
         ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Wither thorn hazard
         ctx.rotate(state.time * 3 + o.wobble);
         ctx.fillStyle = '#4e2d5c';
         ctx.strokeStyle = '#d16b86';
@@ -845,7 +880,7 @@
   }
 
   function drawEffects() {
-    // Ripples
+    const lvl = LEVELS[settings.levelIndex];
     for (const rp of ripples) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, rp.alpha);
@@ -856,8 +891,6 @@
       ctx.stroke();
       ctx.restore();
     }
-
-    // Particles
     for (const pt of particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -867,21 +900,19 @@
       ctx.fill();
       ctx.restore();
     }
-
-    // Ambient drifting sakura petals
-    for (const p of ambientPetals) {
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.globalAlpha = p.alpha;
-      ctx.fillStyle = '#ffd5e2';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    if (settings.petals) {
+      for (const p of ambientPetals) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = lvl.petalColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
-
-    // Floating score popups
     for (const pp of popups) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
@@ -919,7 +950,6 @@
   window.addEventListener('resize', resize);
   window.addEventListener('mousemove', (e) => {
     if (state.mode !== 'playing') return;
-    state.useMouse = true;
     state.targetAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
   });
   window.addEventListener('touchmove', (e) => {
@@ -940,22 +970,67 @@
     if (e.code === 'KeyE' || e.code === 'KeyW' || e.code === 'ArrowUp') {
       if (state.mode === 'playing') triggerHarmonyPulse();
     }
+    if (e.code === 'Escape' && state.mode === 'playing') {
+      showMainMenu();
+    }
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
   });
 
+  // Menu Navigation
   startBtn.addEventListener('click', resetGame);
+  levelsBtn.addEventListener('click', () => {
+    hideAllOverlays();
+    renderLevelsGrid();
+    levelsOverlay.classList.remove('hidden');
+  });
+  instructionsBtn.addEventListener('click', () => {
+    hideAllOverlays();
+    instructionsOverlay.classList.remove('hidden');
+  });
+  settingsBtn.addEventListener('click', () => {
+    hideAllOverlays();
+    settingsOverlay.classList.remove('hidden');
+  });
+  exitBtn.addEventListener('click', () => {
+    hideAllOverlays();
+    exitOverlay.classList.remove('hidden');
+  });
+  resumeFromExitBtn.addEventListener('click', showMainMenu);
   restartBtn.addEventListener('click', resetGame);
+  gameOverMenuBtn.addEventListener('click', showMainMenu);
+  menuIconBtn.addEventListener('click', showMainMenu);
+
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', showMainMenu);
+  });
+
+  // Settings listeners
+  settingSound.addEventListener('change', (e) => {
+    settings.sound = e.target.checked;
+    Sound.muted = !settings.sound;
+    muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
+  });
+  settingPetals.addEventListener('change', (e) => {
+    settings.petals = e.target.checked;
+  });
+  settingSensitivity.addEventListener('change', (e) => {
+    settings.sensitivity = Number(e.target.value);
+  });
   muteBtn.addEventListener('click', () => {
     Sound.muted = !Sound.muted;
+    settings.sound = !Sound.muted;
+    settingSound.checked = settings.sound;
     muteBtn.textContent = Sound.muted ? '🔇' : '🔊';
   });
 
   resize();
   initAmbience();
+  renderLevelsGrid();
   renderLives();
   updateHUD();
+  menuBestScoreEl.textContent = state.best.toLocaleString();
   requestAnimationFrame(loop);
 })();

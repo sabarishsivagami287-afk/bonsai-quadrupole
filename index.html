@@ -25,10 +25,10 @@
 
       <div class="hud-center">
         <div class="hud-pill wave-pill">
-          <span class="hud-label">SEASON</span>
+          <span class="hud-label" id="hudLevelName">SPRING</span>
           <span id="waveValue" class="hud-value">1</span>
         </div>
-        <div class="harmony-wrap" title="Harmony Pulse (Space/E)">
+        <div class="harmony-wrap" title="Harmony Pulse (E / W)">
           <div class="harmony-bar-bg">
             <div id="harmonyFill" class="harmony-bar-fill"></div>
           </div>
@@ -42,19 +42,95 @@
           <div id="livesContainer" class="lives-dots"></div>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="menuIconBtn" class="icon-btn" title="Return to Menu" aria-label="Return to Menu">☰</button>
       </div>
     </header>
 
-    <!-- Title Overlay -->
+    <!-- Main Menu Overlay -->
     <section id="titleOverlay" class="overlay">
-      <div class="card washi-card">
+      <div class="card washi-card menu-card">
         <div class="card-badge">MINIATURE GARDEN ARCADE</div>
         <h1 class="title">Bonsai<br /><span>Quadrupole</span></h1>
+        <p class="menu-tagline">Harmonize the four poles. Bloom the garden.</p>
+
+        <nav class="menu-buttons" aria-label="Main Menu">
+          <button id="startBtn" class="menu-btn primary-btn">
+            <span class="btn-icon">▶</span>
+            <span>Play</span>
+          </button>
+          <button id="levelsBtn" class="menu-btn">
+            <span class="btn-icon">◈</span>
+            <span>Levels</span>
+          </button>
+          <button id="instructionsBtn" class="menu-btn">
+            <span class="btn-icon">✦</span>
+            <span>Instructions</span>
+          </button>
+          <button id="settingsBtn" class="menu-btn">
+            <span class="btn-icon">⚙</span>
+            <span>Settings</span>
+          </button>
+          <button id="exitBtn" class="menu-btn exit-btn">
+            <span class="btn-icon">⏻</span>
+            <span>Exit</span>
+          </button>
+        </nav>
+
+        <div class="menu-footer">
+          <span>Best Score: <strong id="menuBestScore">0</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Levels Overlay -->
+    <section id="levelsOverlay" class="overlay hidden">
+      <div class="card washi-card sub-card">
+        <div class="card-badge">CHOOSE A SEASON</div>
+        <h2 class="title small">Levels</h2>
+        <div id="levelsGrid" class="levels-grid"></div>
+        <button class="menu-btn back-btn" data-close="levelsOverlay">← Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Instructions Overlay -->
+    <section id="instructionsOverlay" class="overlay hidden">
+      <div class="card washi-card sub-card">
+        <div class="card-badge">HOW TO PLAY</div>
+        <h2 class="title small">Instructions</h2>
         <p class="subtitle">
-          Rotate the four garden poles to guide <strong class="amber-txt">Sun Dew (+)</strong>
-          and <strong class="jade-txt">Jade Mist (−)</strong> into your bonsai.
-          Deflect dark thorns and bloom your tree.
+          Rotate the four garden poles to catch matching elements and protect your miniature bonsai.
         </p>
+
+        <div class="legend-list">
+          <div class="legend-item">
+            <span class="orb-badge amber">+</span>
+            <div>
+              <strong>Sun Dew (+)</strong>
+              <p>Match with an Amber (+) pole for points &amp; combo.</p>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="orb-badge jade">−</span>
+            <div>
+              <strong>Jade Mist (−)</strong>
+              <p>Match with a Jade (−) pole to nourish your tree.</p>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="orb-badge sakura">✿</span>
+            <div>
+              <strong>Sakura Essence</strong>
+              <p>Catch with any pole for bonus points, harmony &amp; bloom.</p>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="orb-badge thorn">✦</span>
+            <div>
+              <strong>Wither Thorn</strong>
+              <p>Intercept with any pole to deflect it before it hits the bonsai.</p>
+            </div>
+          </div>
+        </div>
 
         <div class="controls-grid">
           <div class="control-item">
@@ -75,13 +151,67 @@
           </div>
         </div>
 
-        <button id="startBtn" class="primary-btn">Enter the Garden</button>
+        <button class="menu-btn back-btn" data-close="instructionsOverlay">← Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section id="settingsOverlay" class="overlay hidden">
+      <div class="card washi-card sub-card">
+        <div class="card-badge">PREFERENCES</div>
+        <h2 class="title small">Settings</h2>
+
+        <div class="settings-list">
+          <label class="setting-row">
+            <div>
+              <strong>Garden Audio</strong>
+              <p>Pentatonic chimes &amp; feedback sounds</p>
+            </div>
+            <input type="checkbox" id="settingSound" checked />
+          </label>
+
+          <label class="setting-row">
+            <div>
+              <strong>Drifting Sakura Petals</strong>
+              <p>Ambient floating petals across the pond</p>
+            </div>
+            <input type="checkbox" id="settingPetals" checked />
+          </label>
+
+          <div class="setting-row">
+            <div>
+              <strong>Rotation Speed</strong>
+              <p>Keyboard turning sensitivity</p>
+            </div>
+            <select id="settingSensitivity" class="setting-select">
+              <option value="2.4">Calm</option>
+              <option value="3.1" selected>Balanced</option>
+              <option value="4.2">Swift</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="menu-btn back-btn" data-close="settingsOverlay">← Back to Menu</button>
+      </div>
+    </section>
+
+    <!-- Exit Confirmation Overlay -->
+    <section id="exitOverlay" class="overlay hidden">
+      <div class="card washi-card sub-card">
+        <div class="card-badge">GARDEN REST</div>
+        <h2 class="title small">Farewell</h2>
+        <p class="subtitle">
+          May your garden stay peaceful. You can safely close this tab or return whenever you wish.
+        </p>
+        <div class="exit-actions">
+          <button id="resumeFromExitBtn" class="menu-btn primary-btn">Return to Garden</button>
+        </div>
       </div>
     </section>
 
     <!-- Game Over Overlay -->
     <section id="gameOverOverlay" class="overlay hidden">
-      <div class="card washi-card">
+      <div class="card washi-card sub-card">
         <div class="card-badge">AUTUMN REST</div>
         <h2 class="title small">Stillness</h2>
         <div class="stats-row">
@@ -99,7 +229,10 @@
           </div>
         </div>
         <p id="growthSummary" class="subtitle small-sub">Your bonsai bloomed gracefully.</p>
-        <button id="restartBtn" class="primary-btn">Tend Again</button>
+        <div class="gameover-actions">
+          <button id="restartBtn" class="menu-btn primary-btn">Tend Again</button>
+          <button id="gameOverMenuBtn" class="menu-btn back-btn">Main Menu</button>
+        </div>
       </div>
     </section>
 
