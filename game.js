@@ -736,6 +736,43 @@
         o.vx = (o.vx / spd) * maxSpd;
         o.vy = (o.vy / spd) * maxSpd;
       }
+
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.dist = Math.hypot(o.x - cx, o.y - cy);
+      o.angle = Math.atan2(o.y - cy, o.x - cx);
+
+      // Subtle trailing sparkle particle from glowing ions
+      if (Math.random() < dt * 7 && particles.length < 180) {
+        particles.push({
+          x: o.x + (Math.random() - 0.5) * 6,
+          y: o.y + (Math.random() - 0.5) * 6,
+          vx: -o.vx * 0.12 + (Math.random() - 0.5) * 18,
+          vy: -o.vy * 0.12 + (Math.random() - 0.5) * 18,
+          size: 1.8 + Math.random() * 2.2,
+          color: o.type === 'amber' ? '#ffe082' : o.type === 'jade' ? '#7be0c7' : o.type === 'sakura' ? '#ffb7cf' : '#c084fc',
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6
+        });
+      }
+
+      const ox = o.x;
+      const oy = o.y;
+
+      let handled = false;
+      if (o.dist <= ringRadius + 24 && o.dist >= ringRadius - 24) {
+        for (let p = 0; p < 4; p++) {
+          const pAngle = state.ringAngle + (p * Math.PI) / 2;
+          const px = cx + Math.cos(pAngle) * ringRadius;
+          const py = cy + Math.sin(pAngle) * ringRadius;
+          const d = Math.hypot(ox - px, oy - py);
+          if (d <= 28 + o.radius) {
+            const polePol = getPolePolarity(p);
+            if (o.type === 'sakura') {
+              const pts = 100 * state.combo;
+              state.score += pts;
+              state.combo = Math.min(12, state.combo + 1);
+              state.harmony = Math.min(100, state.harmony + 22);
               state.growth = Math.min(1, state.growth + 0.05);
               if (state.lives < state.maxLives) {
                 state.lives++;
