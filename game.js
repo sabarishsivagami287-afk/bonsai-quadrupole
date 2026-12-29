@@ -605,6 +605,29 @@
       o.angle += o.spin * dt * (1 + (ringRadius * 1.4) / Math.max(80, o.dist));
       o.wobble += dt * 4;
 
+      // Four-pole electrostatic focusing & guiding force
+      if (o.type === 'amber' || o.type === 'jade') {
+        const ox0 = cx + Math.cos(o.angle) * o.dist;
+        const oy0 = cy + Math.sin(o.angle) * o.dist;
+        let steerAngle = 0;
+        let radialPull = 0;
+        for (let p = 0; p < 4; p++) {
+          const pAngle = state.ringAngle + (p * Math.PI) / 2;
+          const px = cx + Math.cos(pAngle) * ringRadius;
+          const py = cy + Math.sin(pAngle) * ringRadius;
+          const d = Math.hypot(ox0 - px, oy0 - py);
+          if (d < 220 && d > 12) {
+            const strength = (1 - d / 220) * 1.4;
+            const samePol = getPolePolarity(p) === o.type;
+            const da = normalizeAngle(pAngle - o.angle);
+            steerAngle += (samePol ? 1 : -0.65) * da * strength;
+            radialPull += (samePol ? 1 : -0.5) * strength * 18;
+          }
+        }
+        o.angle += steerAngle * dt * 1.35;
+        o.dist = Math.max(islandRadius * 0.5, o.dist - radialPull * dt);
+      }
+
       const ox = cx + Math.cos(o.angle) * o.dist;
       const oy = cy + Math.sin(o.angle) * o.dist;
 
@@ -1086,6 +1109,28 @@
       const isAmber = getPolePolarity(i) === 'amber';
       const coreColor = isAmber ? '#f0a642' : '#40b59c';
       const glowColor = isAmber ? 'rgba(247, 197, 107, 0.48)' : 'rgba(123, 224, 199, 0.48)';
+
+      // Draw live focusing beams from this pole to nearby drifting ions
+      for (const o of orbs) {
+        if (o.type !== 'amber' && o.type !== 'jade') continue;
+        const ox = Math.cos(o.angle) * o.dist;
+        const oy = Math.sin(o.angle) * o.dist;
+        const d = Math.hypot(ox - px, oy - py);
+        if (d < 200) {
+          const same = getPolePolarity(i) === o.type;
+          const alpha = (1 - d / 200) * 0.42;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(ox, oy);
+          ctx.strokeStyle = same
+            ? (isAmber ? `rgba(247, 197, 107, ${alpha})` : `rgba(123, 224, 199, ${alpha})`)
+            : `rgba(217, 107, 118, ${alpha * 0.7})`;
+          ctx.lineWidth = same ? 2.2 : 1.2;
+          ctx.setLineDash(same ? [] : [4, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
 
       const glow = ctx.createRadialGradient(px, py, 6, px, py, 34);
       glow.addColorStop(0, glowColor);
