@@ -619,6 +619,234 @@
     }
   }
 
+  function drawTerraceEnvironment() {
+    const lvl = LEVELS[settings.levelIndex];
+    const sway = Math.sin(state.time * 1.0) * 5;
+
+    // 1. Distant misty hills along the top horizon
+    ctx.save();
+    ctx.fillStyle = 'rgba(46, 72, 62, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(width, 0);
+    ctx.lineTo(width, height * 0.22);
+    ctx.quadraticCurveTo(width * 0.78, height * 0.1, width * 0.56, height * 0.18);
+    ctx.quadraticCurveTo(width * 0.3, height * 0.08, 0, height * 0.2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft warm sun disc in upper sky
+    const sunGrad = ctx.createRadialGradient(width * 0.5, height * 0.11, 10, width * 0.5, height * 0.11, 140);
+    sunGrad.addColorStop(0, 'rgba(255, 245, 214, 0.52)');
+    sunGrad.addColorStop(1, 'rgba(255, 245, 214, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(width * 0.5, height * 0.11, 140, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Stepped stone garden terrace borders (bottom & side ledges)
+    const terraceH = Math.max(46, height * 0.09);
+    // Upper stone railing / bamboo fence backdrop
+    ctx.fillStyle = 'rgba(84, 72, 58, 0.34)';
+    ctx.fillRect(0, 0, width, 16);
+    ctx.strokeStyle = 'rgba(235, 224, 198, 0.28)';
+    ctx.lineWidth = 2;
+    for (let x = 24; x < width; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 22);
+      ctx.stroke();
+    }
+
+    // Bottom wooden deck / terrace planks
+    ctx.fillStyle = '#6c5340';
+    ctx.fillRect(0, height - terraceH, width, terraceH);
+    ctx.fillStyle = '#856750';
+    ctx.fillRect(0, height - terraceH, width, 10);
+    ctx.strokeStyle = 'rgba(42, 30, 22, 0.32)';
+    ctx.lineWidth = 1.5;
+    for (let x = 0; x < width; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, height - terraceH + 10);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+
+    // Side stepped stone ledges (tiered terrace levels)
+    const drawSteppedLedge = (isRight) => {
+      const lx = isRight ? width : 0;
+      const dir = isRight ? -1 : 1;
+      const w1 = Math.min(130, width * 0.12);
+      const w2 = Math.min(82, width * 0.075);
+
+      ctx.fillStyle = 'rgba(116, 130, 108, 0.5)';
+      ctx.beginPath();
+      ctx.moveTo(lx, height * 0.26);
+      ctx.lineTo(lx + dir * w1, height * 0.3);
+      ctx.lineTo(lx + dir * w1, height * 0.86);
+      ctx.lineTo(lx, height * 0.9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(92, 114, 86, 0.65)';
+      ctx.beginPath();
+      ctx.moveTo(lx, height * 0.34);
+      ctx.lineTo(lx + dir * w2, height * 0.38);
+      ctx.lineTo(lx + dir * w2, height * 0.82);
+      ctx.lineTo(lx, height * 0.85);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawSteppedLedge(false);
+    drawSteppedLedge(true);
+
+    // 3. Traditional miniature garden stores / tea stalls on left & right terraces
+    const drawGardenStore = (x, y, flip, awningColor) => {
+      ctx.save();
+      ctx.translate(x, y);
+      if (flip) ctx.scale(-1, 1);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 32, 26, 0.28)';
+      ctx.fillRect(-4, 48, 92, 12);
+
+      // Shoji wood base wall
+      ctx.fillStyle = '#efe5d0';
+      ctx.strokeStyle = '#5e4532';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(0, 14, 82, 40);
+      ctx.strokeRect(0, 14, 82, 40);
+
+      // Window lattice
+      ctx.strokeStyle = 'rgba(94, 69, 50, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(27, 14); ctx.lineTo(27, 54);
+      ctx.moveTo(54, 14); ctx.lineTo(54, 54);
+      ctx.moveTo(0, 34); ctx.lineTo(82, 34);
+      ctx.stroke();
+
+      // Curved tiled roof
+      ctx.fillStyle = '#475953';
+      ctx.beginPath();
+      ctx.moveTo(-12, 18);
+      ctx.quadraticCurveTo(41, -10, 94, 18);
+      ctx.lineTo(88, 23);
+      ctx.quadraticCurveTo(41, 1, -6, 23);
+      ctx.closePath();
+      ctx.fill();
+
+      // Noren cloth curtain awning
+      ctx.fillStyle = awningColor;
+      for (let i = 0; i < 3; i++) {
+        ctx.fillRect(8 + i * 23, 21, 19, 13);
+      }
+
+      // Warm hanging lantern
+      const glow = ctx.createRadialGradient(84, 34, 2, 84, 34, 22);
+      glow.addColorStop(0, 'rgba(255, 220, 130, 0.85)');
+      glow.addColorStop(1, 'rgba(255, 200, 90, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(84, 34, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffd97d';
+      ctx.strokeStyle = '#9c5a2a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(84, 34, 6, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    };
+
+    if (width > 680) {
+      drawGardenStore(18, height - terraceH - 52, false, '#2f8f7c');
+      drawGardenStore(width - 18, height - terraceH - 52, true, '#c96f5b');
+    }
+
+    // 4. Decorative stone lanterns (toro) on the terrace deck
+    const drawLantern = (x, y) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#7e877e';
+      ctx.fillRect(-7, 6, 14, 14);
+      ctx.fillRect(-11, 20, 22, 5);
+      // Warm firebox
+      ctx.fillStyle = '#ffdf8e';
+      ctx.fillRect(-6, -4, 12, 10);
+      const lg = ctx.createRadialGradient(0, 1, 2, 0, 1, 24);
+      lg.addColorStop(0, 'rgba(255, 223, 142, 0.55)');
+      lg.addColorStop(1, 'rgba(255, 223, 142, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(0, 1, 24, 0, Math.PI * 2);
+      ctx.fill();
+      // Pagoda cap
+      ctx.fillStyle = '#687368';
+      ctx.beginPath();
+      ctx.moveTo(-15, -3);
+      ctx.lineTo(0, -14);
+      ctx.lineTo(15, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawLantern(Math.max(130, width * 0.16), height - terraceH - 12);
+    drawLantern(Math.min(width - 130, width * 0.84), height - terraceH - 12);
+
+    // 5. Arching corner bonsai branches & foliage framing the scene
+    const drawCornerBranch = (isRight) => {
+      ctx.save();
+      if (isRight) {
+        ctx.translate(width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.strokeStyle = '#4e392a';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10, 62);
+      ctx.bezierCurveTo(60, 42, 120 + sway, 82, 178 + sway * 1.2, 56);
+      ctx.stroke();
+
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(74, 58);
+      ctx.quadraticCurveTo(106, 98, 128 + sway, 108);
+      ctx.stroke();
+
+      // Foliage & blossom clusters
+      const clusters = [
+        { x: 54 + sway * 0.4, y: 42, r: 28, c: '#4d7344' },
+        { x: 108 + sway * 0.7, y: 66, r: 24, c: '#5c8750' },
+        { x: 170 + sway * 1.1, y: 54, r: 22, c: '#669458' },
+        { x: 126 + sway * 0.9, y: 104, r: 17, c: '#547c48' }
+      ];
+      for (const cl of clusters) {
+        ctx.fillStyle = cl.c;
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+        ctx.fill();
+        // Seasonal blossoms on branch
+        ctx.fillStyle = lvl.petalColor;
+        for (let b = 0; b < 3; b++) {
+          const ba = b * 2.1 + state.time * 0.1;
+          ctx.beginPath();
+          ctx.arc(cl.x + Math.cos(ba) * cl.r * 0.55, cl.y + Math.sin(ba) * cl.r * 0.45, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+    drawCornerBranch(false);
+    drawCornerBranch(true);
+
+    ctx.restore();
+  }
+
   function drawPondBackground() {
     const lvl = LEVELS[settings.levelIndex];
     const grad = ctx.createRadialGradient(cx, cy, islandRadius * 0.4, cx, cy, Math.max(width, height) * 0.72);
@@ -930,6 +1158,7 @@
       ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
     }
     drawPondBackground();
+    drawTerraceEnvironment();
     drawQuadrupoleField();
     drawBonsaiIsland();
     drawOrbs();
