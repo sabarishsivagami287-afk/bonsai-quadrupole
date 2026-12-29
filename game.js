@@ -182,6 +182,8 @@
     ringAngle: -Math.PI / 4,
     targetAngle: -Math.PI / 4,
     polePolarities: ['amber', 'jade', 'amber', 'jade'],
+    lastSwitchedPole: 0,
+    switchLocks: [0, 0, 0, 0],
     polarityFlipped: false,
     flipFlash: 0,
     pulseWave: 0,
@@ -332,16 +334,39 @@
     switchButtons.forEach((btn) => {
       const idx = Number(btn.dataset.pole);
       const pol = state.polePolarities[idx];
+      const lockTime = state.switchLocks[idx] || 0;
       btn.classList.toggle('amber', pol === 'amber');
       btn.classList.toggle('jade', pol === 'jade');
+      btn.classList.toggle('locked', lockTime > 0);
       const polEl = btn.querySelector('.sw-pol');
-      if (polEl) polEl.textContent = pol === 'amber' ? '+' : '−';
+      if (polEl) polEl.textContent = lockTime > 0 ? '🔒' : (pol === 'amber' ? '+' : '−');
     });
+  }
+
+  function triggerEmpPulse(poleIdx) {
+    const idx = poleIdx !== undefined ? poleIdx : state.lastSwitchedPole;
+    state.switchLocks[idx] = 3.5;
+    const angle = state.ringAngle + (idx * Math.PI) / 2;
+    const px = cx + Math.cos(angle) * ringRadius;
+    const py = cy + Math.sin(angle) * ringRadius;
+    addRipple(px, py, 10, 92, 'rgba(167, 116, 219, 0.85)');
+    spawnBurst(px, py, '#b97aff', 14);
+    addPopup(px, py - 18, 'EMP LOCK', '#7e4eb3');
+    syncSwitchUI();
   }
 
   function togglePole(index) {
     if (state.mode !== 'playing') return;
     if (index < 0 || index > 3) return;
+    if (state.switchLocks[index] > 0) {
+      const angle = state.ringAngle + (index * Math.PI) / 2;
+      const px = cx + Math.cos(angle) * ringRadius;
+      const py = cy + Math.sin(angle) * ringRadius;
+      addPopup(px, py - 14, `LOCKED ${state.switchLocks[index].toFixed(1)}s`, '#7e4eb3');
+      Sound.hurt();
+      return;
+    }
+    state.lastSwitchedPole = index;
     state.polePolarities[index] = state.polePolarities[index] === 'amber' ? 'jade' : 'amber';
     state.flipFlash = 0.85;
     Sound.flip();
@@ -364,6 +389,8 @@
     state.harmony = 0;
     state.growth = 0.25;
     state.polePolarities = ['amber', 'jade', 'amber', 'jade'];
+    state.lastSwitchedPole = 0;
+    state.switchLocks = [0, 0, 0, 0];
     state.polarityFlipped = false;
     state.flipFlash = 0;
     state.pulseWave = 0;
@@ -560,6 +587,16 @@
     if (state.flipFlash > 0) state.flipFlash = Math.max(0, state.flipFlash - dt * 3.5);
     if (state.pulseWave > 0) state.pulseWave = Math.max(0, state.pulseWave - dt * 1.4);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 22);
+
+    // Count down EMP switch locks
+    let lockChanged = false;
+    for (let i = 0; i < 4; i++) {
+      if (state.switchLocks[i] > 0) {
+        state.switchLocks[i] = Math.max(0, state.switchLocks[i] - dt);
+        lockChanged = true;
+      }
+    }
+    if (lockChanged) syncSwitchUI();
 
     if (settings.petals) {
       for (const p of ambientPetals) {
@@ -769,6 +806,7 @@
           addPopup(ox, oy - 12, '-1 BLOOM', '#9c3040');
           Sound.hurt();
           addRipple(cx, cy, islandRadius * 0.4, islandRadius * 1.4, 'rgba(185, 75, 91, 0.45)');
+          triggerEmpPulse(state.lastSwitchedPole);
           if (state.lives <= 0) triggerGameOver();
         } else if (o.type === 'sakura') {
           state.score += 50;

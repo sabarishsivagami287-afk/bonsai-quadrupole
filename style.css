@@ -650,6 +650,14 @@ kbd {
   transform: scale(0.95);
 }
 
+.pole-switch.locked {
+  opacity: 0.55;
+  filter: grayscale(0.45);
+  border-color: rgba(167, 116, 219, 0.9);
+  box-shadow: 0 0 14px rgba(167, 116, 219, 0.65);
+  cursor: not-allowed;
+}
+
 .sw-key {
   font-size: 10px;
   background: rgba(0, 0, 0, 0.22);
