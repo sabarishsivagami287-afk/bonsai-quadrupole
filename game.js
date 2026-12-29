@@ -102,10 +102,21 @@
     levelIndex: 0
   };
 
+  function readBestScore() {
+    try {
+      const saved = Number(localStorage.getItem('bonsai_quad_best'));
+      return Number.isFinite(saved) && saved > 0 ? saved : 0;
+    } catch {
+      return 0;
+    }
+  }
+
   // Audio synthesizer (pentatonic koto/bell garden tones)
   const Sound = {
     ctx: null,
     muted: false,
+    musicTimer: null,
+    musicStep: 0,
     notes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99],
     init() {
       if (!this.ctx) {
@@ -160,6 +171,24 @@
     gameOver() {
       this.tone(329.63, 0.5, 'sine', 0.06, -40);
       setTimeout(() => this.tone(261.63, 0.7, 'sine', 0.06, -60), 180);
+    },
+    playMusic() {
+      if (this.muted || !settings.sound || !this.ctx) return;
+      if (this.musicTimer) clearInterval(this.musicTimer);
+      let step = 0;
+      const playStep = () => {
+        const freq = this.notes[step % this.notes.length];
+        this.tone(freq, 2.2, 'sine', 0.04);
+        step++;
+      };
+      playStep();
+      this.musicTimer = setInterval(playStep, 2200);
+    },
+    stopMusic() {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
     }
   };
 
@@ -175,7 +204,7 @@
   const state = {
     mode: 'title', // 'title' | 'playing' | 'gameover'
     score: 0,
-    best: Number(localStorage.getItem('bonsai_quad_best') || 0),
+    best: readBestScore(),
     combo: 1,
     maxCombo: 1,
     lives: 5,
@@ -296,17 +325,25 @@
   }
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+    dpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2);
     width = window.innerWidth;
     height = window.innerHeight;
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx = width / 2;
-    cy = height / 2 + 12;
+    cy = height * 0.5 + Math.min(12, height * 0.02);
     const minDim = Math.min(width, height);
-    ringRadius = Math.max(106, Math.min(182, minDim * 0.27));
+    ringRadius = Math.max(74, Math.min(182, minDim * (minDim < 500 ? 0.235 : 0.27)));
     islandRadius = ringRadius * 0.66;
+    if (playerIon) {
+      const angle = playerIon.angle || 0;
+      const radius = getTubeRadius(angle);
+      playerIon.x = cx + Math.cos(angle) * radius;
+      playerIon.y = cy + Math.sin(angle) * radius;
+      playerIon.trail.length = 0;
+    }
   }
 
   function renderLives() {
@@ -351,7 +388,7 @@
     const bonus = 500 * state.wave + state.combo * 75;
     state.score += bonus;
     state.harmony = Math.min(100, state.harmony + 20);
-    state.growth = Math.min(1, state.growth + 0.08);
+    growGarden(0.08);
     if (state.lives < state.maxLives) state.lives++;
     renderLives();
 
@@ -364,10 +401,29 @@
 
     const cxp = cx;
     const cyp = cy - islandRadius;
-    addPopup(cxp, cyp, `WAVE COMPLETE +${bonus}`, '#b86e25');
+    addPopup(cxp, cyp, `WAVE ${reason === 'caught' ? 'COMPLETE' : 'CLEARED'} +${bonus}`, '#b86e25');
     addRipple(cx, cy, islandRadius * 0.5, ringRadius * 1.25, 'rgba(244, 190, 94, 0.72)');
     spawnBurst(cxp, cyp, '#f4be5e', 22);
     Sound.pulse();
+    updateHUD();
+  }
+
+  function registerWaveCatch() {
+    state.orbsCaught++;
+    state.waveCatches++;
+    if (state.waveCatches >= state.waveTarget) completeWave();
+  }
+
+  function missWave() {
+    state.lives = Math.max(0, state.lives - 1);
+    state.combo = 1;
+    state.waveCatches = 0;
+    state.waveTime = state.waveDuration;
+    state.shake = 6;
+    renderLives();
+    addPopup(cx, cy - islandRadius, 'WAVE MISSED −1 BLOOM', '#9c3040');
+    Sound.hurt();
+    if (state.lives <= 0) triggerGameOver();
     updateHUD();
   }
 
@@ -450,6 +506,7 @@
     state.waveCatches = 0;
     state.waveTarget = 10 + settings.levelIndex * 2;
     state.rewardFlash = 0;
+    state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
     orbs.length = 0;
     particles.length = 0;
     popups.length = 0;
@@ -481,7 +538,11 @@
     Sound.gameOver();
     if (state.score > state.best) {
       state.best = Math.floor(state.score);
-      localStorage.setItem('bonsai_quad_best', String(state.best));
+      try {
+        localStorage.setItem('bonsai_quad_best', String(state.best));
+      } catch {
+        // Keep the current score usable when storage is disabled or full.
+      }
     }
     menuBestScoreEl.textContent = state.best.toLocaleString();
     finalScoreEl.textContent = Math.floor(state.score).toLocaleString();
@@ -502,8 +563,32 @@
 
   function triggerWin() {
     state.mode = 'win';
+    const reward = 500 * (settings.levelIndex + 1);
+    state.score += reward;
+    document.getElementById('winScore').textContent = Math.floor(state.score).toLocaleString();
+    document.getElementById('winCombo').textContent = `x${state.maxCombo}`;
+    document.getElementById('winReward').textContent = `+${reward.toLocaleString()}`;
+    document.getElementById('winSummary').textContent = `${LEVELS[settings.levelIndex].name} has reached full bloom.`;
+    if (state.score > state.best) {
+      state.best = Math.floor(state.score);
+      try {
+        localStorage.setItem('bonsai_quad_best', String(state.best));
+      } catch {
+        // Storage is optional; the run can still finish normally.
+      }
+    }
+    menuBestScoreEl.textContent = state.best.toLocaleString();
+    document.getElementById('nextLevelBtn').classList.toggle('hidden', settings.levelIndex >= LEVELS.length - 1);
     hideAllOverlays();
     winOverlay.classList.remove('hidden');
+    hud.classList.add('hidden');
+    switchPanel.classList.add('hidden');
+    bottomHint.classList.add('hidden');
+  }
+
+  function growGarden(amount) {
+    state.growth = Math.min(1, state.growth + amount);
+    if (state.growth >= 1 && state.mode === 'playing') triggerWin();
   }
 
   function flipPolarity() {
@@ -544,16 +629,17 @@
       orbs.splice(i, 1);
       cleared++;
     }
-    if (cleared > 0) state.growth = Math.min(1, state.growth + 0.08);
+    if (cleared > 0) growGarden(0.08);
     updateHUD();
   }
 
   function addRipple(x, y, r, maxR, color) {
+    if (ripples.length >= 36) ripples.shift();
     ripples.push({ x, y, r, maxR, color, alpha: 0.9 });
   }
 
   function spawnBurst(x, y, color, count = 10) {
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && particles.length < 300; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 145;
       particles.push({
@@ -569,10 +655,12 @@
   }
 
   function addPopup(x, y, text, color) {
+    if (popups.length >= 30) popups.shift();
     popups.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
   }
 
   function spawnOrb() {
+    if (orbs.length >= 28) return;
     const lvl = LEVELS[settings.levelIndex];
     const maxDist = Math.hypot(width, height) * 0.54;
     const angle = Math.random() * Math.PI * 2;
@@ -695,6 +783,15 @@
 
     if (state.mode !== 'playing') return;
 
+    const previousCountdown = Math.ceil(state.waveTime);
+    state.waveTime = Math.max(0, state.waveTime - dt);
+    if (state.waveTime <= 0) {
+      missWave();
+      if (state.mode !== 'playing') return;
+    } else if (Math.ceil(state.waveTime) !== previousCountdown) {
+      updateHUD();
+    }
+
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
       spawnOrb();
@@ -781,7 +878,7 @@
               state.score += pts;
               state.combo = Math.min(12, state.combo + 1);
               state.harmony = Math.min(100, state.harmony + 22);
-              state.growth = Math.min(1, state.growth + 0.05);
+              growGarden(0.05);
               if (state.lives < state.maxLives) {
                 state.lives++;
                 renderLives();
@@ -790,6 +887,7 @@
               addPopup(px, py - 10, `+${pts}`, '#c95c82');
               Sound.catchSakura();
               bumpCombo();
+              registerWaveCatch();
             } else if (o.type === 'thorn') {
               state.score += 35;
               state.harmony = Math.min(100, state.harmony + 6);
@@ -797,19 +895,19 @@
               addPopup(px, py - 8, 'DEFLECT', '#6f4a99');
               Sound.deflect();
               addRipple(px, py, 8, 42, 'rgba(167, 116, 219, 0.5)');
+              registerWaveCatch();
             } else if (o.type === polePol) {
               const pts = 25 * state.combo;
               state.score += pts;
               state.combo = Math.min(12, state.combo + 1);
               state.maxCombo = Math.max(state.maxCombo, state.combo);
               state.harmony = Math.min(100, state.harmony + 10);
-              state.orbsCaught++;
-              state.growth = Math.min(1, state.growth + 0.015);
-              state.wave = lvl.startWave + Math.floor(state.orbsCaught / 12);
+              growGarden(0.015);
               spawnBurst(px, py, o.type === 'amber' ? '#f7c56b' : '#7be0c7', 12);
               addPopup(px, py - 8, `+${pts}`, o.type === 'amber' ? '#c8731e' : '#217867');
               Sound.catchOrb(state.combo, o.type === 'amber');
               bumpCombo();
+              registerWaveCatch();
             } else {
               state.combo = 1;
               spawnBurst(px, py, '#d97c6c', 8);
@@ -820,6 +918,7 @@
             orbs.splice(i, 1);
             handled = true;
             updateHUD();
+            if (state.mode !== 'playing') return;
             break;
           }
         }
@@ -833,6 +932,7 @@
           spawnBurst(ox, oy, '#a774db', 10);
           addPopup(ox, oy - 8, 'DEFLECT', '#6f4a99');
           Sound.deflect();
+          registerWaveCatch();
         } else if (o.type === 'sakura' || o.type === playerIon.polarity) {
           const pts = 30 * state.combo;
           state.score += pts;
@@ -842,6 +942,8 @@
           addPopup(ox, oy - 8, `+${pts}`, '#217867');
           Sound.catchOrb(state.combo, o.type === 'amber');
           bumpCombo();
+          growGarden(o.type === 'sakura' ? 0.05 : 0.015);
+          registerWaveCatch();
         } else {
           // Elastic bounce off mismatched player ion
           const nx = (ox - playerIon.x) / Math.max(1, Math.hypot(ox - playerIon.x, oy - playerIon.y));
@@ -853,6 +955,7 @@
         }
         orbs.splice(i, 1);
         updateHUD();
+        if (state.mode !== 'playing') return;
         continue;
       }
 
@@ -1488,26 +1591,6 @@
       glow.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(px, py, 34, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(px, py, 19, 0, Math.PI * 2);
-      ctx.fillStyle = '#fdfaf2';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = coreColor;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(px, py, 12, 0, Math.PI * 2);
-      ctx.fillStyle = coreColor;
-      ctx.fill();
-
-      ctx.fillStyle = '#fffdf8';
-      ctx.font = 'bold 16px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
       ctx.fillText(isAmber ? '+' : '−', px, py + 0.5);
 
       // Small numbered switch badge beside each pole
@@ -1845,28 +1928,23 @@
 
   // Controls
   window.addEventListener('resize', resize);
-  window.addEventListener('mousemove', (e) => {
+  window.visualViewport?.addEventListener('resize', resize);
+  window.addEventListener('pointermove', (e) => {
     if (state.mode !== 'playing') return;
     state.targetAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
   });
-  window.addEventListener('touchmove', (e) => {
-    if (state.mode !== 'playing' || !e.touches[0]) return;
-    const t = e.touches[0];
-    state.targetAngle = Math.atan2(t.clientY - cy, t.clientX - cx);
-  }, { passive: true });
-  canvas.addEventListener('mousedown', () => {
+  canvas.addEventListener('pointerdown', () => {
     if (state.mode === 'playing') flipPolarity();
   });
   window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = true;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = true;
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (state.mode === 'playing') flipPolarity();
-    }
-    if (e.code === 'KeyE' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+    if (e.repeat) return;
+    if (e.code === 'Space' && state.mode === 'playing') flipPolarity();
+    if (e.code === 'KeyE') {
       if (state.mode === 'playing') triggerHarmonyPulse();
     }
     if (e.code === 'Digit1') togglePole(0);
@@ -1889,6 +1967,13 @@
     if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = false;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = false;
+  });
+  window.addEventListener('blur', () => {
+    state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
+  });
+  document.addEventListener('visibilitychange', () => {
+    lastTime = performance.now();
+    state.keys.left = state.keys.right = state.keys.up = state.keys.down = false;
   });
 
   // Menu Navigation
@@ -1914,6 +1999,12 @@
   restartBtn.addEventListener('click', resetGame);
   gameOverMenuBtn.addEventListener('click', showMainMenu);
   menuIconBtn.addEventListener('click', showMainMenu);
+  document.getElementById('winRestartBtn').addEventListener('click', resetGame);
+  document.getElementById('winMenuBtn').addEventListener('click', showMainMenu);
+  document.getElementById('nextLevelBtn').addEventListener('click', () => {
+    settings.levelIndex = Math.min(LEVELS.length - 1, settings.levelIndex + 1);
+    resetGame();
+  });
 
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', showMainMenu);
