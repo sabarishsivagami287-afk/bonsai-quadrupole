@@ -208,6 +208,7 @@
 
   const orbs = [];
   const particles = [];
+  const branchKnots = [];
   const ambientPetals = [];
   const ripples = [];
   const popups = [];
@@ -401,6 +402,7 @@
     particles.length = 0;
     popups.length = 0;
     ripples.length = 0;
+    generateBranchKnots();
 
     playerIon.angle = 0;
     playerIon.x = cx + ringRadius * 1.38;
@@ -851,6 +853,29 @@
             b.vx += impulse * nx;
             b.vy += impulse * ny;
           }
+        }
+      }
+    }
+
+    for (const knot of branchKnots) {
+      if (knot.hitCooldown > 0) knot.hitCooldown = Math.max(0, knot.hitCooldown - dt);
+
+      if (state.mode === 'playing') {
+        const knotR = getTubeRadius(knot.angle) - 4;
+        const kx = cx + Math.cos(knot.angle) * knotR;
+        const ky = cy + Math.sin(knot.angle) * knotR;
+        if (knot.hitCooldown <= 0 && Math.hypot(playerIon.x - kx, playerIon.y - ky) < knot.radius + playerIon.radius - 3) {
+          knot.hitCooldown = 1.8;
+          state.lives--;
+          state.combo = 1;
+          state.shake = 7;
+          renderLives();
+          spawnBurst(kx, ky, '#8d6847', 16);
+          addPopup(kx, ky - 18, '-1 BLOOM', '#9c3040');
+          Sound.hurt();
+          addRipple(kx, ky, 8, 55, 'rgba(125, 92, 61, 0.48)');
+          if (state.lives <= 0) triggerGameOver();
+          updateHUD();
         }
       }
     }
@@ -1671,6 +1696,69 @@
     ctx.restore();
   }
 
+  function drawBranchKnots() {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (const knot of branchKnots) {
+      const a = knot.angle;
+      const r = getTubeRadius(a) - 4;
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      const pulse = 1 + Math.sin(state.time * 2.2 + knot.phase) * 0.055;
+      const size = knot.radius * knot.growth * pulse;
+      const side = Math.sin(knot.phase) * 0.18;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a + side);
+
+      ctx.strokeStyle = 'rgba(58, 45, 34, 0.48)';
+      ctx.lineWidth = size * 1.25;
+      ctx.beginPath();
+      ctx.moveTo(-size * 1.9, 0);
+      ctx.quadraticCurveTo(-size * 0.7, -size * 0.65, size * 0.4, -size * 0.18);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#5e4834';
+      ctx.lineWidth = size * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(-size * 1.55, 0);
+      ctx.quadraticCurveTo(-size * 0.55, -size * 0.48, size * 0.35, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#7a6043';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.9, -size * 0.48);
+      ctx.quadraticCurveTo(-size * 0.15, -size * 0.72, size * 0.22, -size * 0.12);
+      ctx.moveTo(-size * 0.95, size * 0.32);
+      ctx.quadraticCurveTo(-size * 0.2, size * 0.58, size * 0.38, size * 0.08);
+      ctx.stroke();
+
+      const mossPulse = 0.85 + Math.sin(state.time * 1.8 + knot.phase) * 0.15;
+      ctx.fillStyle = `rgba(83, 117, 62, ${mossPulse})`;
+      ctx.beginPath();
+      ctx.arc(-size * 0.22, -size * 0.42, size * 0.58, 0, Math.PI * 2);
+      ctx.arc(size * 0.45, size * 0.18, size * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = knot.hitCooldown > 0 ? 'rgba(205, 180, 137, 0.35)' : 'rgba(209, 198, 153, 0.7)';
+      ctx.beginPath();
+      ctx.arc(-size * 0.2, 0, size * 0.46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#9a8058';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(-size * 0.2, 0, size * 0.26, 0.2, Math.PI * 1.7);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (state.shake > 0) {
@@ -1684,6 +1772,7 @@
     drawOrbs();
     drawEffects();
     drawLevel1Guide();
+    drawBranchKnots();
     ctx.restore();
   }
 
