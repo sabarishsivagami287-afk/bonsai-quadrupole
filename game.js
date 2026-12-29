@@ -1544,6 +1544,44 @@
     }
   }
 
+  function drawLevel1Guide() {
+    if (state.mode !== 'playing' || settings.levelIndex !== 0) return;
+
+    let tip = '';
+    if (state.orbsCaught < 1) {
+      tip = 'Guide: Rotate with A/D or Mouse to align poles with incoming ions';
+    } else if (state.orbsCaught < 3) {
+      tip = 'Guide: Press keys 1–4 (or click bottom switches) to toggle a pole (+ / −)';
+    } else if (state.orbsCaught < 5) {
+      tip = 'Guide: Match Amber (+) with Amber poles and Jade (−) with Jade poles';
+    } else if (state.harmony >= 100) {
+      tip = 'Guide: Harmony is full! Press E or W to release a Bloom Pulse';
+    }
+    if (!tip) return;
+
+    ctx.save();
+    ctx.font = '600 12px system-ui, sans-serif';
+    const textW = ctx.measureText(tip).width;
+    const padX = 16;
+    const boxW = textW + padX * 2;
+    const bx = cx - boxW / 2;
+    const by = 78;
+
+    ctx.fillStyle = 'rgba(251, 248, 241, 0.9)';
+    ctx.strokeStyle = 'rgba(47, 143, 124, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, boxW, 28, 14) : ctx.rect(bx, by, boxW, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#243028';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tip, cx, by + 14.5);
+    ctx.restore();
+  }
+
   function draw() {
     ctx.save();
     if (state.shake > 0) {
@@ -1556,6 +1594,7 @@
     drawBonsaiIsland();
     drawOrbs();
     drawEffects();
+    drawLevel1Guide();
     ctx.restore();
   }
 
