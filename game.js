@@ -531,7 +531,7 @@
       state.ringAngle += dt * 0.22;
       state.targetAngle = state.ringAngle;
       playerIon.angle += dt * 0.55;
-      const tr = ringRadius * 1.34 + Math.sin(playerIon.angle * 3) * 28;
+      const tr = getTubeRadius(playerIon.angle);
       playerIon.x = cx + Math.cos(playerIon.angle) * tr;
       playerIon.y = cy + Math.sin(playerIon.angle) * tr;
     } else if (state.mode === 'playing') {
@@ -540,8 +540,8 @@
       const diff = normalizeAngle(state.targetAngle - state.ringAngle);
       state.ringAngle += diff * Math.min(1, dt * 12);
 
-      // Update player-controlled ion smoothly along the winding track
-      const targetR = ringRadius * 1.34 + Math.sin(state.targetAngle * 3) * 28;
+      // Update player-controlled ion smoothly along the winding tube
+      const targetR = getTubeRadius(state.targetAngle);
       const tx = cx + Math.cos(state.targetAngle) * targetR;
       const ty = cy + Math.sin(state.targetAngle) * targetR;
       if (state.keys.up) playerIon.vy -= 220 * dt;
@@ -1082,29 +1082,91 @@
     }
   }
 
+  function getTubeRadius(angle) {
+    return ringRadius * 1.32 + Math.sin(angle * 3) * 28 + Math.cos(angle * 5) * 14;
+  }
+
   function drawWindingTrackAndPlayer() {
     ctx.save();
-    // Winding harmonic track curving around the bonsai terrace
-    ctx.beginPath();
-    const steps = 120;
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      const r = ringRadius * 1.34 + Math.sin(a * 3) * 28;
-      const x = cx + Math.cos(a) * r;
-      const y = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.strokeStyle = 'rgba(255, 250, 236, 0.22)';
-    ctx.lineWidth = 14;
+
+    const buildTubePath = () => {
+      ctx.beginPath();
+      const steps = 160;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const r = getTubeRadius(a);
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    // 1. Tube drop shadow
+    ctx.save();
+    ctx.translate(0, 6);
+    buildTubePath();
+    ctx.strokeStyle = 'rgba(20, 38, 30, 0.28)';
+    ctx.lineWidth = 28;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Outer stone/ceramic tube casing
+    buildTubePath();
+    ctx.strokeStyle = 'rgba(72, 102, 92, 0.82)';
+    ctx.lineWidth = 26;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(247, 226, 174, 0.55)';
+    // 3. Translucent inner water/glass channel
+    buildTubePath();
+    ctx.strokeStyle = 'rgba(218, 244, 236, 0.55)';
+    ctx.lineWidth = 18;
+    ctx.stroke();
+
+    // 4. Inner flowing dashed guide current
+    buildTubePath();
+    ctx.strokeStyle = 'rgba(255, 244, 204, 0.65)';
     ctx.lineWidth = 2;
-    ctx.setLineDash([8, 10]);
+    ctx.setLineDash([10, 12]);
+    ctx.lineDashOffset = -state.time * 28;
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // 5. Glossy specular highlight on the glass tube
+    ctx.save();
+    ctx.translate(0, -3);
+    buildTubePath();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Section gate rings at the 4 challenging turns
+    const gates = ['I', 'II', 'III', 'IV'];
+    for (let g = 0; g < 4; g++) {
+      const ga = (g * Math.PI) / 2 + Math.PI / 4;
+      const gr = getTubeRadius(ga);
+      const gx = cx + Math.cos(ga) * gr;
+      const gy = cy + Math.sin(ga) * gr;
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.fillStyle = 'rgba(251, 248, 241, 0.85)';
+      ctx.strokeStyle = '#5c7d52';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#243028';
+      ctx.font = 'bold 10px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gates[g], 0, 0.5);
+      ctx.restore();
+    }
 
     // Player ion glowing trail
     const isAmber = playerIon.polarity === 'amber';
