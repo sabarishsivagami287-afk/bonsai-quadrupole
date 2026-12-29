@@ -51,10 +51,10 @@
     {
       id: 0,
       name: 'Spring Dawn',
-      tag: 'CALM',
-      desc: 'Gentle currents and soft drifting blossoms.',
+      tag: 'BEGINNER',
+      desc: 'Simple curved path, gentle pace & forgiving poles.',
       startWave: 1,
-      speedMult: 0.9,
+      speedMult: 0.72,
       pondColors: ['#c8e4d8', '#9ec9ba', '#6ea295', '#48766c'],
       petalColor: '#ffd5e2'
     },
@@ -629,8 +629,9 @@
           const pdx = px - o.x;
           const pdy = py - o.y;
           const pd = Math.hypot(pdx, pdy);
-          if (pd < 220 && pd > 12) {
-            const strength = (1 - pd / 220) * 180;
+          const fieldRange = settings.levelIndex === 0 ? 270 : 220;
+          if (pd < fieldRange && pd > 12) {
+            const strength = (1 - pd / fieldRange) * (settings.levelIndex === 0 ? 220 : 180);
             const samePol = getPolePolarity(p) === o.type;
             const sign = samePol ? 1 : -0.7;
             o.vx += (pdx / pd) * strength * sign * dt;
@@ -1097,6 +1098,10 @@
   }
 
   function getTubeRadius(angle) {
+    // Level 1 uses a simple, beginner-friendly curved pathway
+    if (settings.levelIndex === 0) {
+      return ringRadius * 1.3 + Math.sin(angle * 2) * 8;
+    }
     return ringRadius * 1.32 + Math.sin(angle * 3) * 28 + Math.cos(angle * 5) * 14;
   }
 
